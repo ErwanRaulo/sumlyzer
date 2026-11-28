@@ -37,13 +37,18 @@ function parseOptions(argv) {
     return /** @type {CliOptions} */ (parseArgs({ args: argv, options: OPTIONS }).values);
   }
   catch (error) {
-    if (error.code?.startsWith("ERR_PARSE_ARGS")) {
+    if (error instanceof Error && /** @type {NodeJS.ErrnoException} */ (error).code?.startsWith("ERR_PARSE_ARGS")) {
       throw new UsageError(error.message);
     }
     throw error;
   }
 }
 
+/**
+ * @param {string} raw
+ * @param {number} maxConcurrency
+ * @returns {{ concurrency: number, notice: string | null }}
+ */
 function parseConcurrency(raw, maxConcurrency) {
   const concurrency = Number.parseInt(raw, 10);
   if (!Number.isInteger(concurrency) || concurrency < 1 || String(concurrency) !== raw) {
@@ -98,7 +103,10 @@ export function parseCliArgs(argv, { cwd, maxConcurrency }) {
   };
 }
 
-// The help reflects the given --script and --concurrency.
+/**
+ * The help reflects the given --script and --concurrency.
+ * @param {Pick<import("./run.mjs").RunConfig, "scriptName" | "concurrency">} config
+ */
 export function helpText({ scriptName, concurrency }) {
   return `sumlyzer [options]
 

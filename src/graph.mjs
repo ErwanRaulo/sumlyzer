@@ -3,14 +3,15 @@
  * @returns {Map<string, Set<string>>} workspace path → paths of the workspaces depending on it
  */
 export function buildDependentsGraph(workspaces) {
-  const pathByName = new Map(workspaces.filter(({ pkg }) => pkg?.name).map(({ pkg, path }) => [pkg.name, path]));
+  const pathByName = new Map(workspaces.flatMap(({ pkg, path }) => (pkg?.name ? [[pkg.name, path]] : [])));
+  /** @type {Map<string, Set<string>>} */
   const dependents = new Map(workspaces.map(({ path }) => [path, new Set()]));
 
   for (const { path: wsPath, pkg } of workspaces) {
     for (const depName of Object.keys({ ...pkg?.dependencies, ...pkg?.devDependencies })) {
       const depPath = pathByName.get(depName);
       if (depPath && depPath !== wsPath) {
-        dependents.get(depPath).add(wsPath);
+        dependents.get(depPath)?.add(wsPath);
       }
     }
   }
@@ -18,12 +19,18 @@ export function buildDependentsGraph(workspaces) {
   return dependents;
 }
 
+/**
+ * @param {Iterable<string>} changedPaths
+ * @param {Map<string, Set<string>>} dependentsGraph
+ * @returns {Set<string>} the changed paths and, transitively, their dependents
+ */
 export function expandWithDependents(changedPaths, dependentsGraph) {
+  /** @type {Set<string>} */
   const result = new Set();
   const queue = [...changedPaths];
 
-  while (queue.length > 0) {
-    const wsPath = queue.pop();
+  let wsPath;
+  while ((wsPath = queue.pop()) !== undefined) {
     if (result.has(wsPath)) {
       continue;
     }

@@ -8,11 +8,22 @@ import { writeJunitReport } from "./junitReport.mjs";
 import { resolveChangedRef, selectAffectedWorkspaces } from "./changed.mjs";
 import { watchAndRerun } from "./watch.mjs";
 
-// Returns whether the run failed: a workspace failed or the JUnit report couldn't be written.
+/**
+ * Returns whether the run failed: a workspace failed or the JUnit report couldn't be written.
+ * @param {object} params
+ * @param {RunConfig} params.config
+ * @param {Reporter} params.reporter
+ * @param {AbortSignal} params.signal
+ * @param {import("./workspaces.mjs").RunnableWorkspace[]} params.workspaces
+ * @param {string} [params.junitPath]
+ * @returns {Promise<boolean>}
+ */
 async function runOnce({ config, reporter, signal, workspaces, junitPath }) {
   const junitDir = junitPath ? await mkdtemp(path.join(tmpdir(), "sumlyzer-junit-")) : null;
 
-  let completed, skipped, junit;
+  let completed, skipped;
+  /** @type {import("./junitReport.mjs").JunitReportOutcome | undefined} */
+  let junit;
   try {
     ({ completed, skipped } = await runWorkspaces(workspaces, {
       config,
@@ -22,7 +33,7 @@ async function runOnce({ config, reporter, signal, workspaces, junitPath }) {
       onResult: (workspace, result) => reporter.printWorkspaceResult(workspace.name, result)
     }));
 
-    if (junitDir) {
+    if (junitDir && junitPath) {
       junit = await writeJunitReport(config.root, junitPath, completed);
       reporter.printJunitReport(junit);
     }
@@ -40,9 +51,9 @@ async function runOnce({ config, reporter, signal, workspaces, junitPath }) {
 }
 
 /**
- * Returns the workspaces to run, or null when nothing changed.
+ * The candidates to run: the changed ones and their dependents.
  * @param {object} params
- * @param {typeof import("./reporter.mjs")} params.reporter
+ * @param {Reporter} params.reporter
  * @param {import("./workspaces.mjs").Project} params.project
  * @param {import("./workspaces.mjs").RunnableWorkspace[]} params.candidates
  * @param {string} [params.ref]
@@ -54,8 +65,10 @@ function selectChanged({ reporter, project, candidates, ref }) {
   const selection = selectAffectedWorkspaces({ project, candidates, ref: changedRef.ref });
   reporter.printChangedSelection({ label: changedRef.label, total: candidates.length, selection });
 
-  return selection.affected.length > 0 ? selection.affected : null;
+  return selection.affected;
 }
+
+/** @typedef {typeof import("./reporter.mjs")} Reporter */
 
 /**
  * @typedef {object} RunConfig
@@ -72,7 +85,7 @@ function selectChanged({ reporter, project, candidates, ref }) {
 /**
  * @param {RunConfig} config
  * @param {object} deps
- * @param {typeof import("./reporter.mjs")} deps.reporter output for every step
+ * @param {Reporter} deps.reporter output for every step
  * @param {AbortSignal} [deps.signal] stops the run: kills the running scripts and rejects
  *   with its reason, except in watch mode after the first run, where it stops watching
  * @returns {Promise<{ failed: boolean }>}
@@ -92,7 +105,7 @@ export async function main(config, { reporter, signal = new AbortController().si
   let workspaces = runnable;
   if (changed) {
     workspaces = selectChanged({ reporter, project, candidates: workspaces, ref });
-    if (workspaces === null) {
+    if (workspaces.length === 0) {
       if (junitPath) {
         reporter.printNoJunitWritten(junitPath);
       }

@@ -4,6 +4,10 @@ import { currentPlatform } from "./platform.mjs";
 import { runner } from "./runner.mjs";
 import { scriptEnv } from "./scriptEnv.mjs";
 
+/**
+ * @param {import("node:child_process").ChildProcess} child
+ * @returns {Promise<number>}
+ */
 function waitForExit(child) {
   return new Promise((resolve, reject) => {
     child.on("error", reject);
@@ -31,7 +35,9 @@ export class ChildProcesses {
   async run(command, { cwd, env }) {
     const child = spawn(command, { cwd, env, shell: true, detached: this.#platform.detached });
     this.#running.add(child);
+    /** @type {Buffer[]} */
     const stdout = [];
+    /** @type {Buffer[]} */
     const stderr = [];
 
     child.stdout.on("data", (chunk) => stdout.push(chunk));
@@ -52,10 +58,19 @@ export class ChildProcesses {
   }
 }
 
-// Phases stop at the first failure, like npm run.
+/**
+ * Phases stop at the first failure, like npm run.
+ * @param {object} params
+ * @param {string} params.root
+ * @param {import("./workspaces.mjs").RunnableWorkspace} params.workspace
+ * @param {string} [params.junitDestPath]
+ * @param {ChildProcesses} params.processes
+ */
 async function runPhases({ root, workspace, junitDestPath, processes }) {
   const cwd = workspace.dir;
+  /** @type {Buffer[]} */
   const stdout = [];
+  /** @type {Buffer[]} */
   const stderr = [];
   let exitCode = 0;
 
@@ -89,7 +104,14 @@ async function runPhases({ root, workspace, junitDestPath, processes }) {
  * @property {string} output the captured output, for workspaces the runner can't parse
  */
 
-/** @returns {Promise<WorkspaceResult>} */
+/**
+ * @param {object} params
+ * @param {string} params.root
+ * @param {import("./workspaces.mjs").RunnableWorkspace} params.workspace
+ * @param {string} [params.junitDestPath]
+ * @param {ChildProcesses} params.processes
+ * @returns {Promise<WorkspaceResult>}
+ */
 export async function runWorkspace({ root, workspace, junitDestPath, processes }) {
   const start = Date.now();
   const captured = await runPhases({ root, workspace, junitDestPath, processes });

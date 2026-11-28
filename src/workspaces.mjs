@@ -22,7 +22,7 @@ import { NoWorkspacesError, InvalidPackageJsonError, RootPackageJsonError } from
  * @property {boolean} [isMain]
  */
 
-/** @typedef {Workspace & { phases: ScriptPhase[] }} RunnableWorkspace */
+/** @typedef {Workspace & { pkg: Record<string, any>, phases: ScriptPhase[] }} RunnableWorkspace */
 
 /**
  * Every workspace of the project, whether it has the script or not: the ones
@@ -33,12 +33,19 @@ import { NoWorkspacesError, InvalidPackageJsonError, RootPackageJsonError } from
  * @property {Map<string, Set<string>>} dependents workspace path → paths of the workspaces depending on it
  */
 
+/** @param {string | null | undefined} wsPath */
 export function workspaceName(wsPath) {
   return (wsPath ?? "").replace(/^workspaces[\\/]/, "");
 }
 
 // The innermost match wins: a file in a nested workspace belongs to it, not to its parent.
+/**
+ * @param {Iterable<string>} wsPaths
+ * @param {string} file relative to the root, with "/" separators
+ * @returns {string | undefined}
+ */
 export function findOwningWorkspace(wsPaths, file) {
+  /** @type {string | undefined} */
   let owner;
   for (const wsPath of wsPaths) {
     const contains = file === wsPath || file.startsWith(`${wsPath}/`);
@@ -50,12 +57,15 @@ export function findOwningWorkspace(wsPaths, file) {
   return owner;
 }
 
+/** @param {string} file */
 function readJson(file) {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
 // npm's interpretation of "workspaces": directory globs, "!" entries excluded.
+/** @param {string[]} entries */
 function splitWorkspacePatterns(entries) {
+  /** @type {string[]} */
   const patterns = [];
   const ignore = ["**/node_modules/**"];
 
@@ -71,13 +81,17 @@ function splitWorkspacePatterns(entries) {
   return { patterns, ignore };
 }
 
+/**
+ * @param {string} root
+ * @returns {Promise<string[]>}
+ */
 async function resolveWorkspacePaths(root) {
   let rootPkg;
   try {
     rootPkg = readJson(path.join(root, "package.json"));
   }
   catch (error) {
-    throw new RootPackageJsonError(root, error);
+    throw new RootPackageJsonError(root, /** @type {NodeJS.ErrnoException} */ (error));
   }
 
   if (!rootPkg.workspaces || rootPkg.workspaces.length === 0) {
@@ -85,6 +99,7 @@ async function resolveWorkspacePaths(root) {
   }
 
   const { patterns, ignore } = splitWorkspacePatterns(rootPkg.workspaces);
+  /** @type {Set<string>} */
   const resolved = new Set();
 
   for (const pattern of patterns) {
@@ -99,12 +114,17 @@ async function resolveWorkspacePaths(root) {
   return [...resolved];
 }
 
+/**
+ * @param {string} dir
+ * @returns {{ pkg: Record<string, any> | null, invalid?: string }}
+ */
 function readWorkspacePackage(dir) {
   try {
     return { pkg: readJson(path.join(dir, "package.json")) };
   }
   catch (error) {
-    return error.code === "ENOENT" ? { pkg: null } : { pkg: null, invalid: error.message };
+    const { code, message } = /** @type {NodeJS.ErrnoException} */ (error);
+    return code === "ENOENT" ? { pkg: null } : { pkg: null, invalid: message };
   }
 }
 
@@ -114,7 +134,9 @@ function readWorkspacePackage(dir) {
  * @returns {Promise<Project>}
  */
 export async function loadProject(root) {
+  /** @type {Workspace[]} */
   const workspaces = [];
+  /** @type {{ workspace: Workspace, message: string }[]} */
   const invalid = [];
 
   for (const wsPath of await resolveWorkspacePaths(root)) {
@@ -135,7 +157,12 @@ export async function loadProject(root) {
   return { root, workspaces, dependents: buildDependentsGraph(workspaces) };
 }
 
-// pre/post hooks run like npm run does, around the main script.
+/**
+ * pre/post hooks run like npm run does, around the main script.
+ * @param {Record<string, string>} scripts
+ * @param {string} scriptName
+ * @returns {ScriptPhase[]}
+ */
 function scriptPhases(scripts, scriptName) {
   return [
     { event: `pre${scriptName}`, command: scripts[`pre${scriptName}`] },
@@ -152,16 +179,18 @@ function scriptPhases(scripts, scriptName) {
  * @returns {{ runnable: RunnableWorkspace[], ownReporterConflicts: RunnableWorkspace[] }}
  */
 export function selectRunnable(workspaces, scriptName) {
+  /** @type {RunnableWorkspace[]} */
   const runnable = [];
+  /** @type {RunnableWorkspace[]} */
   const ownReporterConflicts = [];
 
   for (const workspace of workspaces) {
-    const scripts = workspace.pkg?.scripts;
-    if (!scripts?.[scriptName]) {
+    const { pkg } = workspace;
+    if (!pkg?.scripts?.[scriptName]) {
       continue;
     }
 
-    const withPhases = Object.freeze({ ...workspace, phases: scriptPhases(scripts, scriptName) });
+    const withPhases = Object.freeze({ ...workspace, pkg, phases: scriptPhases(pkg.scripts, scriptName) });
     const conflicts = withPhases.phases.some((phase) => runner.hasOwnReporter(phase.command));
     (conflicts ? ownReporterConflicts : runnable).push(withPhases);
   }

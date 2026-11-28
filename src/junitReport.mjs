@@ -5,8 +5,18 @@ import { buildJunitReport } from "./junit.mjs";
 
 const DEFAULT_JUNIT_FILENAME = "junit.xml";
 
+/**
+ * @typedef {object} JunitReportOutcome
+ * @property {string} destination
+ * @property {string[]} missing the workspaces whose own report couldn't be read
+ * @property {Error | null} error why the report couldn't be written
+ */
+
+/** @param {import("./workspaceProcess.mjs").WorkspaceResult[]} results */
 async function collectJunitEntries(results) {
+  /** @type {{ name: string, xml: string }[]} */
   const entries = [];
+  /** @type {string[]} */
   const missing = [];
 
   for (const result of results) {
@@ -24,6 +34,10 @@ async function collectJunitEntries(results) {
   return { entries, missing };
 }
 
+/**
+ * @param {string} root
+ * @param {string} junitPath
+ */
 async function resolveDestination(root, junitPath) {
   const destination = path.resolve(root, junitPath);
   const isDirectory = await stat(destination).then((stats) => stats.isDirectory(), () => false);
@@ -31,6 +45,12 @@ async function resolveDestination(root, junitPath) {
   return isDirectory ? path.join(destination, DEFAULT_JUNIT_FILENAME) : destination;
 }
 
+/**
+ * @param {string} root
+ * @param {string} junitPath
+ * @param {import("./workspaceProcess.mjs").WorkspaceResult[]} results
+ * @returns {Promise<JunitReportOutcome>}
+ */
 export async function writeJunitReport(root, junitPath, results) {
   const { entries, missing } = await collectJunitEntries(results);
   const destination = await resolveDestination(root, junitPath);
@@ -40,6 +60,6 @@ export async function writeJunitReport(root, junitPath, results) {
     return { destination, missing, error: null };
   }
   catch (error) {
-    return { destination, missing, error };
+    return { destination, missing, error: /** @type {Error} */ (error) };
   }
 }

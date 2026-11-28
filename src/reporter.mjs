@@ -1,13 +1,23 @@
 import { styleText } from "node:util";
 
+/** @typedef {import("./workspaces.mjs").Workspace} Workspace */
+/** @typedef {import("./workspaceProcess.mjs").WorkspaceResult} WorkspaceResult */
+/** @typedef {import("./runners/nodeTestEvents.mjs").ReportedCounts} ReportedCounts */
+
+/** @param {string} str */
 const green = (str) => styleText("green", str);
-export const red = (str) => styleText("red", str);
+/** @param {string} str */
+const red = (str) => styleText("red", str);
+/** @param {string} str */
 const blue = (str) => styleText("blue", str);
+/** @param {string} str */
 const dim = (str) => styleText("dim", str);
+/** @param {string} str */
 const bold = (str) => styleText("bold", str);
 
+/** @param {unknown} ms */
 export function formatSeconds(ms) {
-  const seconds = Number.isFinite(ms) ? ms / 1000 : 0;
+  const seconds = typeof ms === "number" && Number.isFinite(ms) ? ms / 1000 : 0;
   return `${seconds.toFixed(1)}s`;
 }
 
@@ -41,11 +51,15 @@ export function renderSummaryText(counts) {
   ].join("\n");
 }
 
-// A test run's failures, or its raw output when the runner couldn't parse it.
+/**
+ * A test run's failures, or its raw output when the runner couldn't parse it.
+ * @param {WorkspaceResult} result
+ */
 function failureDetails({ failures, output }) {
   return failures.length > 0 ? renderFailureRecap(failures) : output;
 }
 
+/** @param {WorkspaceResult} result */
 function ciOutput({ counts, failures, output }) {
   if (!counts) {
     return output;
@@ -54,16 +68,30 @@ function ciOutput({ counts, failures, output }) {
 }
 
 // GitHub Actions: https://docs.github.com/actions/how-tos/write-workflows/choose-what-workflows-do/workflow-commands#grouping-log-lines
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @returns {CiGroupSyntax | null}
+ */
 export function githubGroupSyntax(env) {
   if (env.GITHUB_ACTIONS === "true") {
     return {
-      start: (title) => `::group::${title}`,
+      start: (/** @type {string} */ title) => `::group::${title}`,
       end: () => "::endgroup::"
     };
   }
   return null;
 }
 
+/**
+ * @typedef {object} CiGroupSyntax
+ * @property {(title: string) => string} start
+ * @property {() => string} end
+ */
+
+/**
+ * @param {string} name
+ * @param {Pick<WorkspaceResult, "passed" | "durationMs" | "counts">} result
+ */
 export function ciGroupTitle(name, result) {
   const seconds = formatSeconds(result.durationMs);
   const countsLabel = result.counts ? ` (${result.counts.pass}/${result.counts.tests} tests)` : "";
@@ -71,12 +99,22 @@ export function ciGroupTitle(name, result) {
   return `${icon} ${name} ${seconds}${countsLabel}`;
 }
 
+/**
+ * @param {string} name
+ * @param {WorkspaceResult} result
+ * @param {CiGroupSyntax} ciGroup
+ */
 function printWorkspaceResultCi(name, result, ciGroup) {
   process.stdout.write(`${ciGroup.start(ciGroupTitle(name, result))}\n`);
   process.stdout.write(`${ciOutput(result) || "(no output captured)"}\n`);
   process.stdout.write(`${ciGroup.end()}\n`);
 }
 
+/**
+ * @param {string} name
+ * @param {WorkspaceResult} result
+ * @param {CiGroupSyntax | null} [ciGroup]
+ */
 export function printWorkspaceResult(name, result, ciGroup = githubGroupSyntax(process.env)) {
   if (ciGroup) {
     printWorkspaceResultCi(name, result, ciGroup);
@@ -92,6 +130,11 @@ export function printWorkspaceResult(name, result, ciGroup = githubGroupSyntax(p
   process.stdout.write(failureDetails(result) + "\n\n");
 }
 
+/**
+ * @param {string} status
+ * @param {string} duration
+ * @param {ReportedCounts | null} counts
+ */
 function summaryRow(status, duration, counts) {
   return {
     status,
@@ -105,17 +148,27 @@ function summaryRow(status, duration, counts) {
 // skip/todo/cancelled are rare in practice: a full column of zeros for every
 // workspace buries the one row that actually has a nonzero count, so they're
 // called out as a footnote instead of living in the table.
+/**
+ * @param {WorkspaceResult[]} results
+ * @param {"skip" | "todo" | "cancelled"} key
+ * @param {string} label
+ */
 function extraCountsFootnote(results, key, label) {
   const entries = results
     .filter(({ counts }) => Number(counts?.[key]) > 0)
-    .map(({ workspace, counts }) => `${workspace.name} (${counts[key]})`);
+    .map(({ workspace, counts }) => `${workspace.name} (${counts?.[key]})`);
 
   return entries.length > 0 ? `${label}: ${entries.join(", ")}` : null;
 }
 
+/**
+ * @param {WorkspaceResult[]} results
+ * @param {Workspace[]} skipped
+ */
 export function printSummary(results, skipped) {
   console.log(bold("\nSummary"));
 
+  /** @type {Record<string, ReturnType<typeof summaryRow>>} */
   const rows = {};
   for (const { workspace, passed, durationMs, counts } of results) {
     rows[workspace.name] = summaryRow(passed ? "PASS" : "FAIL", formatSeconds(durationMs), counts);
@@ -126,7 +179,7 @@ export function printSummary(results, skipped) {
 
   console.table(rows);
 
-  for (const [key, label] of [["skip", "skipped tests"], ["todo", "todo tests"], ["cancelled", "cancelled tests"]]) {
+  for (const [key, label] of /** @type {const} */ ([["skip", "skipped tests"], ["todo", "todo tests"], ["cancelled", "cancelled tests"]])) {
     const footnote = extraCountsFootnote(results, key, label);
     if (footnote) {
       console.log(blue(`ℹ ${footnote}`));
@@ -138,6 +191,7 @@ export function printSummary(results, skipped) {
   }
 }
 
+/** @param {WorkspaceResult[]} results */
 export function reportOutcome(results) {
   const failed = results.filter((result) => !result.passed);
 
@@ -155,16 +209,24 @@ export function reportOutcome(results) {
   }
 }
 
+/** @param {string} name */
 export function printWorkspaceStart(name) {
   process.stdout.write(dim(`running ${name}\n`));
 }
 
+/** @param {import("./changed.mjs").ChangedRef & { autoDetected: boolean }} changedRef */
 export function printChangedRef({ label, reason, autoDetected }) {
   if (autoDetected) {
     console.log(dim(`--changed: no --ref given, comparing against "${label}" (${reason})`));
   }
 }
 
+/**
+ * @param {object} params
+ * @param {string} params.label
+ * @param {number} params.total
+ * @param {ReturnType<typeof import("./changed.mjs").selectAffectedWorkspaces>} params.selection
+ */
 export function printChangedSelection({ label, total, selection }) {
   if (!selection.hasChanges) {
     console.log(dim(`No changes detected against "${label}".`));
@@ -185,6 +247,7 @@ export function printChangedSelection({ label, total, selection }) {
   }
 }
 
+/** @param {import("./junitReport.mjs").JunitReportOutcome} outcome */
 export function printJunitReport({ destination, missing, error }) {
   if (missing.length > 0) {
     console.log(dim(`${missing.length} workspace(s) missing from the JUnit report: ${missing.join(", ")}`));
@@ -194,6 +257,10 @@ export function printJunitReport({ destination, missing, error }) {
   }
 }
 
+/**
+ * @param {Workspace[]} changed
+ * @param {Workspace[]} affected
+ */
 export function printWatchRerun(changed, affected) {
   const changedNames = changed.map((workspace) => workspace.name).join(", ");
   const affectedNames = affected.map((workspace) => workspace.name).join(", ");
@@ -204,22 +271,32 @@ export function printWatchStopping() {
   console.log(dim("\n[watch] stopping.\n"));
 }
 
+/**
+ * @param {string} scriptName
+ * @param {Workspace[]} workspaces
+ */
 export function printOwnReporterSkips(scriptName, workspaces) {
   for (const workspace of workspaces) {
     console.log(dim(`⊘ ${workspace.name}: skipped, own --test-reporter detected in its "${scriptName}" script`));
   }
 }
 
+/**
+ * @param {string} scriptName
+ * @param {Workspace[]} ownReporterConflicts
+ */
 export function printNothingToRun(scriptName, ownReporterConflicts) {
   console.log(dim(ownReporterConflicts.length > 0
     ? `All workspaces with a "${scriptName}" script were skipped (own --test-reporter detected).`
     : `No workspace has a "${scriptName}" script.`));
 }
 
+/** @param {string} text */
 export function printLine(text) {
   console.log(text);
 }
 
+/** @param {string} message */
 export function printNotice(message) {
   console.info(message);
 }
@@ -233,6 +310,7 @@ export function printFatal(error) {
   console.error(red(error.message.split("\n").map((line) => `✗ ${line}`).join("\n")));
 }
 
+/** @param {string} junitPath */
 export function printNoJunitWritten(junitPath) {
   console.log(dim(`--junit: no report written to "${junitPath}" (no workspace ran)`));
 }

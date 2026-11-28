@@ -65,6 +65,10 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 - Only export what `bin/sumlyzer.mjs` or the test suite actually import.
   Everything else stays internal (see `package.json`, which has no `main` /
   `exports`, the CLI is the only public surface).
+- `npm run typecheck` runs `tsc` in strict mode over plain JavaScript: give
+  new functions JSDoc types for their parameters (and their return value
+  when it isn't obvious). The shared shapes (`RunConfig`, `Workspace`,
+  `WorkspaceResult`, `Reporter`...) are typedefs next to their producer.
 - No comments explaining *what* code does, name things clearly instead.
   A comment is only worth it for a non-obvious *why*.
 

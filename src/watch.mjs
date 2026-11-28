@@ -6,17 +6,32 @@ import { findOwningWorkspace } from "./workspaces.mjs";
 
 const IGNORED_SEGMENTS = new Set(["node_modules", "coverage", ".git"]);
 
+/** @param {string} relPath */
 function isIgnored(relPath) {
   return relPath.split(path.sep).some((segment) => IGNORED_SEGMENTS.has(segment) || segment.startsWith("."));
 }
 
+/**
+ * @param {string} relPath
+ * @param {string[]} workspaces
+ */
 function matchWorkspace(relPath, workspaces) {
   return findOwningWorkspace(workspaces, relPath.split(path.sep).join("/"));
 }
 
+/**
+ * @param {object} params
+ * @param {string} params.root
+ * @param {string[]} params.workspaces
+ * @param {(changed: Set<string>) => void} params.onChange
+ * @param {(wsPath: string) => boolean} params.isSuppressed
+ * @param {number} [params.debounceMs]
+ */
 function watchWorkspaces({ root, workspaces, onChange, isSuppressed, debounceMs = 300 }) {
+  /** @type {Set<string>} */
   const pending = new Set();
-  let timer = null;
+  /** @type {NodeJS.Timeout | undefined} */
+  let timer;
 
   const watcher = watch(root, { recursive: true }, (eventType, filename) => {
     if (!filename || isIgnored(filename)) {
@@ -62,22 +77,16 @@ const SETTLE_COOLDOWN_MS = 500;
  * @returns {Promise<void>}
  */
 export function watchAndRerun({ project, candidates, rerun, signal }) {
-  /** @type {() => void} */
-  let stop;
-  /** @type {(error: unknown) => void} */
-  let fail;
-  const stopped = new Promise((resolve, reject) => {
-    stop = () => resolve(undefined);
-    fail = reject;
-  });
+  /** @type {PromiseWithResolvers<void>} */
+  const { promise: stopped, resolve: stop, reject: fail } = Promise.withResolvers();
   const projectByPath = new Map(project.workspaces.map((workspace) => [workspace.path, workspace]));
   const candidateByPath = new Map(candidates.map((workspace) => [workspace.path, workspace]));
+  /** @type {Set<string>} */
   const settling = new Set();
 
+  /** @param {Set<string>} changedPaths */
   async function onChange(changedPaths) {
-    const affected = [...expandWithDependents(changedPaths, project.dependents)]
-      .map((wsPath) => candidateByPath.get(wsPath))
-      .filter(Boolean);
+    const affected = [...expandWithDependents(changedPaths, project.dependents)].flatMap((wsPath) => candidateByPath.get(wsPath) ?? []);
     if (affected.length === 0) {
       return;
     }
@@ -86,7 +95,7 @@ export function watchAndRerun({ project, candidates, rerun, signal }) {
       settling.add(workspace.path);
     }
     try {
-      await rerun(affected, [...changedPaths].map((wsPath) => projectByPath.get(wsPath)));
+      await rerun(affected, [...changedPaths].flatMap((wsPath) => projectByPath.get(wsPath) ?? []));
     }
     catch (error) {
       if (!signal.aborted) {
