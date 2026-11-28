@@ -19,7 +19,16 @@ function partitionResults(results, workspaces) {
   return { completed, skipped };
 }
 
-export async function runWorkspaces({ root, workspaces, scriptName, ff, concurrency, junitDir, onStart, onResult }) {
+/**
+ * @param {object[]} workspaces
+ * @param {object} params
+ * @param {Pick<import("./run.mjs").RunConfig, "root" | "scriptName" | "ff" | "concurrency">} params.config
+ * @param {string | null} params.junitDir
+ * @param {(workspace: object) => void} params.onStart
+ * @param {(workspace: object, result: object) => void} params.onResult
+ */
+export async function runWorkspaces(workspaces, { config, junitDir, onStart, onResult }) {
+  const { root, scriptName, ff, concurrency } = config;
   const results = new Array(workspaces.length);
   const activeChildren = new Set();
   let stopScheduling = false;

@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 
+import { parseCliArgs } from "../src/cliArgs.mjs";
 import { main } from "../src/run.mjs";
 
 const RUN_FIXTURE = fileURLToPath(new URL("run-fixture", import.meta.url));
@@ -17,7 +18,9 @@ describe("main", () => {
   it("runs with any reporter and returns the outcome instead of printing it", async () => {
     const { reporter, calls } = recordingReporter();
 
-    const { failed } = await main({ root: RUN_FIXTURE, scriptName: "test", ff: false, reporter });
+    const { config } = parseCliArgs([], { cwd: RUN_FIXTURE, maxConcurrency: 1 });
+
+    const { failed } = await main(config, { reporter });
 
     assert.equal(failed, true);
     const started = calls.filter((call) => call.name === "printWorkspaceStart").map((call) => call.args[0]);

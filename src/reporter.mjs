@@ -176,6 +176,23 @@ export function printNothingToRun(scriptName, ownReporterConflicts) {
     : `No workspace has a "${scriptName}" script.`));
 }
 
+export function printLine(text) {
+  console.log(text);
+}
+
+export function printNotice(message) {
+  console.info(message);
+}
+
+/** @param {import("./errors.mjs").SumlyzerError} error */
+export function printFatal(error) {
+  if (error.level === "info") {
+    console.info(error.message);
+    return;
+  }
+  console.error(red(error.message.split("\n").map((line) => `✗ ${line}`).join("\n")));
+}
+
 export function printNoJunitWritten(junitPath) {
   console.log(dim(`--junit: no report written to "${junitPath}" (no workspace ran)`));
 }
