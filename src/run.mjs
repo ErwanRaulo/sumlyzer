@@ -9,21 +9,20 @@ import { resolveChangedRef, selectAffectedWorkspaces } from "./changed.mjs";
 import { watchAndRerun } from "./watch.mjs";
 
 // Returns whether the run failed: a workspace failed or the JUnit report couldn't be written.
-async function runOnce({ options, reporter, workspaces, junitPath }) {
+async function runOnce({ config, reporter, workspaces, junitPath }) {
   const junitDir = junitPath ? await mkdtemp(path.join(tmpdir(), "sumlyzer-junit-")) : null;
 
   let completed, skipped, junit;
   try {
-    ({ completed, skipped } = await runWorkspaces({
-      ...options,
-      workspaces,
+    ({ completed, skipped } = await runWorkspaces(workspaces, {
+      config,
       junitDir,
       onStart: (workspace) => reporter.printWorkspaceStart(workspace.name),
       onResult: (workspace, result) => reporter.printWorkspaceResult(workspace.name, result)
     }));
 
     if (junitDir) {
-      junit = await writeJunitReport(options.root, junitPath, completed);
+      junit = await writeJunitReport(config.root, junitPath, completed);
       reporter.printJunitReport(junit);
     }
   }
@@ -51,20 +50,23 @@ function selectChanged({ reporter, root, allPaths, workspaces, ref }) {
 }
 
 /**
- * @param {object} params
- * @param {string} params.root
- * @param {string} params.scriptName
- * @param {boolean} params.ff
- * @param {string} [params.junitPath]
- * @param {number} [params.concurrency]
- * @param {boolean} [params.changed]
- * @param {string} [params.ref]
- * @param {boolean} [params.watch]
- * @param {typeof import("./reporter.mjs")} params.reporter output for every step
- * @returns {Promise<{ failed: boolean }>}
+ * @typedef {object} RunConfig
+ * @property {string} root absolute
+ * @property {string} scriptName
+ * @property {boolean} ff
+ * @property {string} [junitPath]
+ * @property {number} concurrency
+ * @property {boolean} changed
+ * @property {string} [ref]
+ * @property {boolean} watch
  */
-export async function main({ root, scriptName, ff, junitPath, concurrency = 1, changed = false, ref, watch = false, reporter }) {
-  const options = { root, scriptName, ff, concurrency };
+
+/**
+ * @param {RunConfig} config
+ * @param {{ reporter: typeof import("./reporter.mjs") }} deps
+ */
+export async function main(config, { reporter }) {
+  const { root, scriptName, junitPath, changed, ref, watch } = config;
 
   const allPaths = await resolveWorkspacePaths(root);
   const { runnable, ownReporterConflicts } = loadWorkspaces(root, allPaths, scriptName);
@@ -86,7 +88,7 @@ export async function main({ root, scriptName, ff, junitPath, concurrency = 1, c
     }
   }
 
-  let failed = await runOnce({ options, reporter, workspaces, junitPath });
+  let failed = await runOnce({ config, reporter, workspaces, junitPath });
 
   if (watch) {
     await watchAndRerun({
@@ -95,7 +97,7 @@ export async function main({ root, scriptName, ff, junitPath, concurrency = 1, c
       workspaces,
       rerun: async (affected, changedPaths) => {
         reporter.printWatchRerun(changedPaths, affected);
-        failed = (await runOnce({ options, reporter, workspaces: affected, junitPath: undefined })) || failed;
+        failed = (await runOnce({ config, reporter, workspaces: affected, junitPath: undefined })) || failed;
       }
     });
     reporter.printWatchStopping();

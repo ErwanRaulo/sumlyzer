@@ -269,24 +269,10 @@ describe("sumlyzer CLI behaviors", () => {
     );
   });
 
-  for (const invalid of ["0", "1.5", "abc"]) {
-    it(`prints a friendly message instead of a stack trace for --concurrency ${invalid}`, async () => {
-      await assert.rejects(
-        execFileAsync("node", [BIN, "--concurrency", invalid], { cwd: PROJECT_WITH_WORKSPACES }),
-        (error) => {
-          assert.equal(error.code, 1);
-          assert.match(error.stdout, /--concurrency must be a positive integer/);
-          assert.match(error.stdout, /sumlyzer --help/);
-          assert.doesNotMatch(error.stdout, /at ModuleJob|node:internal/);
-          return true;
-        }
-      );
-    });
-  }
-
-  it("prints a friendly message instead of a stack trace for --concurrency=-1", async () => {
+  // Every invalid value is covered by cliArgs.spec.mjs; this checks the CLI wiring.
+  it("prints a friendly message instead of a stack trace for an invalid --concurrency", async () => {
     await assert.rejects(
-      execFileAsync("node", [BIN, "--concurrency=-1"], { cwd: PROJECT_WITH_WORKSPACES }),
+      execFileAsync("node", [BIN, "--concurrency", "abc"], { cwd: PROJECT_WITH_WORKSPACES }),
       (error) => {
         assert.equal(error.code, 1);
         assert.match(error.stdout, /--concurrency must be a positive integer/);

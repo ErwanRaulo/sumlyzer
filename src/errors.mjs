@@ -1,11 +1,27 @@
-export class NoWorkspacesError extends Error {
+/** An expected failure: the CLI prints its message, without a stack trace. */
+export class SumlyzerError extends Error {
+  level = "error";
+}
+
+export class UsageError extends SumlyzerError {
+  level = "info";
+
+  constructor(message) {
+    super(`${message}. Run "sumlyzer --help" for usage.`);
+    this.name = "UsageError";
+  }
+}
+
+export class NoWorkspacesError extends SumlyzerError {
+  level = "info";
+
   constructor() {
     super("Your project does not have any workspaces.");
     this.name = "NoWorkspacesError";
   }
 }
 
-export class RootPackageJsonError extends Error {
+export class RootPackageJsonError extends SumlyzerError {
   constructor(root, cause) {
     super(cause.code === "ENOENT"
       ? `No package.json found in ${root}. Run sumlyzer from the root of an npm workspaces project.`
@@ -14,7 +30,7 @@ export class RootPackageJsonError extends Error {
   }
 }
 
-export class InvalidPackageJsonError extends Error {
+export class InvalidPackageJsonError extends SumlyzerError {
   constructor(entries) {
     super(entries.map(({ workspace, message }) => `${workspace.name}: could not read its package.json (${message})`).join("\n"));
     this.name = "InvalidPackageJsonError";
@@ -22,7 +38,7 @@ export class InvalidPackageJsonError extends Error {
   }
 }
 
-export class WorkspaceLaunchError extends Error {
+export class WorkspaceLaunchError extends SumlyzerError {
   constructor(workspace, scriptName, cause) {
     super(`${workspace.name}: could not launch "${scriptName}" (${cause.message})`, { cause });
     this.name = "WorkspaceLaunchError";
@@ -31,7 +47,7 @@ export class WorkspaceLaunchError extends Error {
   }
 }
 
-export class GitDiffError extends Error {
+export class GitDiffError extends SumlyzerError {
   constructor(ref, reason) {
     super(`could not compute changed files against "${ref}" (${reason})`);
     this.name = "GitDiffError";
