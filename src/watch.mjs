@@ -51,15 +51,25 @@ const SETTLE_COOLDOWN_MS = 500;
 
 /**
  * Calls `rerun(affected, changed)` on each change, with the changed workspaces
- * and the candidates among them and their dependents, until SIGINT/SIGTERM.
+ * and the candidates among them and their dependents, until the signal aborts.
+ * Rejects if a rerun fails for another reason than that abort.
  * @template {import("./workspaces.mjs").Workspace} T
  * @param {object} params
  * @param {import("./workspaces.mjs").Project} params.project
  * @param {T[]} params.candidates
  * @param {(affected: T[], changed: import("./workspaces.mjs").Workspace[]) => Promise<void>} params.rerun
+ * @param {AbortSignal} params.signal
  * @returns {Promise<void>}
  */
-export function watchAndRerun({ project, candidates, rerun }) {
+export function watchAndRerun({ project, candidates, rerun, signal }) {
+  /** @type {() => void} */
+  let stop;
+  /** @type {(error: unknown) => void} */
+  let fail;
+  const stopped = new Promise((resolve, reject) => {
+    stop = () => resolve(undefined);
+    fail = reject;
+  });
   const projectByPath = new Map(project.workspaces.map((workspace) => [workspace.path, workspace]));
   const candidateByPath = new Map(candidates.map((workspace) => [workspace.path, workspace]));
   const settling = new Set();
@@ -78,6 +88,11 @@ export function watchAndRerun({ project, candidates, rerun }) {
     try {
       await rerun(affected, [...changedPaths].map((wsPath) => projectByPath.get(wsPath)));
     }
+    catch (error) {
+      if (!signal.aborted) {
+        fail(error);
+      }
+    }
     finally {
       setTimeout(() => {
         for (const workspace of affected) {
@@ -94,12 +109,10 @@ export function watchAndRerun({ project, candidates, rerun }) {
     onChange
   });
 
-  return new Promise((resolve) => {
-    const stop = () => {
-      watcher.close();
-      resolve();
-    };
-    process.once("SIGINT", stop);
-    process.once("SIGTERM", stop);
-  });
+  if (signal.aborted) {
+    stop();
+  }
+  signal.addEventListener("abort", () => stop(), { once: true });
+
+  return stopped.finally(() => watcher.close());
 }

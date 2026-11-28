@@ -40,11 +40,12 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 | Module | Role |
 | --- | --- |
 | `cliArgs.mjs` | `parseCliArgs(argv)`: validates the options into a frozen `RunConfig`, pure |
-| `run.mjs` | `main(config, { reporter })`: wires the steps below, returns `{ failed }` |
+| `run.mjs` | `main(config, { reporter, signal })`: wires the steps below, returns `{ failed }` |
 | `workspaces.mjs` | `loadProject()`: reads every `package.json` once; `selectRunnable()`: script phases |
 | `graph.mjs` | Dependents graph, pure: built from the loaded `package.json` files |
 | `schedule.mjs` | Worker pool, `--concurrency`, `--ff` |
-| `workspaceProcess.mjs` | Spawns phases, kills process trees, handles interrupts |
+| `workspaceProcess.mjs` | `ChildProcesses`: spawns the phases, kills them all at once |
+| `platform.mjs` | What differs on Windows: process groups, killing a tree, `PATH` |
 | `scriptEnv.mjs` | Child environment: npm variables, `PATH`, runner options |
 | `runner.mjs` | The test runner in use (`runners/nodeTest.mjs`), which returns structured results |
 | `runners/nodeTestReporter.mjs` | The `node:test` reporter, runs inside each workspace's process |
@@ -59,6 +60,8 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 - Keep `src/` functions small and pure where possible, so they can be unit
   tested directly (`test/<module>.spec.mjs`) without depending on hidden
   state. End-to-end behavior goes through the CLI (`test/cli.spec.mjs`).
+- `src/` never calls `process.exit()` nor listens to signals: the CLI owns
+  both, and stops a run through the `AbortSignal` it passes to `main()`.
 - Only export what `bin/sumlyzer.mjs` or the test suite actually import.
   Everything else stays internal (see `package.json`, which has no `main` /
   `exports`, the CLI is the only public surface).

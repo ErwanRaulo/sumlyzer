@@ -58,3 +58,17 @@ export class GitDiffError extends SumlyzerError {
     this.ref = ref;
   }
 }
+
+/**
+ * Not reported as a message: the run was stopped by a signal, the CLI exits
+ * with the conventional 128 + signal number.
+ */
+export class InterruptedError extends Error {
+  /** @param {"SIGINT" | "SIGTERM"} signal */
+  constructor(signal) {
+    super(`interrupted by ${signal}`);
+    this.name = "InterruptedError";
+    this.signal = signal;
+    this.exitCode = signal === "SIGINT" ? 130 : 143;
+  }
+}

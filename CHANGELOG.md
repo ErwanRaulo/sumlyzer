@@ -10,6 +10,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `--watch` attributed a change inside a nested workspace to its parent
   workspace, while `--changed` already picked the innermost one.
+- `Ctrl+C` during a `--watch` re-run exited with code 130 without printing
+  `[watch] stopping.`; it now stops like it does between runs.
+- A workspace that couldn't be launched during a `--watch` re-run crashed
+  sumlyzer with a stack trace instead of its one-line error.
 
 ## [1.6.0] - 2026-11-27
 

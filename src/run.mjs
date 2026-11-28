@@ -9,7 +9,7 @@ import { resolveChangedRef, selectAffectedWorkspaces } from "./changed.mjs";
 import { watchAndRerun } from "./watch.mjs";
 
 // Returns whether the run failed: a workspace failed or the JUnit report couldn't be written.
-async function runOnce({ config, reporter, workspaces, junitPath }) {
+async function runOnce({ config, reporter, signal, workspaces, junitPath }) {
   const junitDir = junitPath ? await mkdtemp(path.join(tmpdir(), "sumlyzer-junit-")) : null;
 
   let completed, skipped, junit;
@@ -17,6 +17,7 @@ async function runOnce({ config, reporter, workspaces, junitPath }) {
     ({ completed, skipped } = await runWorkspaces(workspaces, {
       config,
       junitDir,
+      signal,
       onStart: (workspace) => reporter.printWorkspaceStart(workspace.name),
       onResult: (workspace, result) => reporter.printWorkspaceResult(workspace.name, result)
     }));
@@ -72,9 +73,11 @@ function selectChanged({ reporter, project, candidates, ref }) {
  * @param {RunConfig} config
  * @param {object} deps
  * @param {typeof import("./reporter.mjs")} deps.reporter output for every step
+ * @param {AbortSignal} [deps.signal] stops the run: kills the running scripts and rejects
+ *   with its reason, except in watch mode after the first run, where it stops watching
  * @returns {Promise<{ failed: boolean }>}
  */
-export async function main(config, { reporter }) {
+export async function main(config, { reporter, signal = new AbortController().signal }) {
   const { root, scriptName, junitPath, changed, ref, watch } = config;
 
   const project = await loadProject(root);
@@ -97,15 +100,16 @@ export async function main(config, { reporter }) {
     }
   }
 
-  let failed = await runOnce({ config, reporter, workspaces, junitPath });
+  let failed = await runOnce({ config, reporter, signal, workspaces, junitPath });
 
   if (watch) {
     await watchAndRerun({
       project,
       candidates: workspaces,
+      signal,
       rerun: async (affected, changed) => {
         reporter.printWatchRerun(changed, affected);
-        failed = (await runOnce({ config, reporter, workspaces: affected, junitPath: undefined })) || failed;
+        failed = (await runOnce({ config, reporter, signal, workspaces: affected, junitPath: undefined })) || failed;
       }
     });
     reporter.printWatchStopping();
