@@ -1,5 +1,4 @@
 import { spawn, spawnSync } from "node:child_process";
-import path from "node:path";
 
 import { runner } from "./runner.mjs";
 import { scriptEnv } from "./scriptEnv.mjs";
@@ -70,7 +69,7 @@ async function runPhase(command, options, activeChildren) {
 
 // Phases stop at the first failure, like npm run.
 async function runPhases({ root, workspace, junitDestPath, activeChildren }) {
-  const cwd = path.join(root, workspace.path);
+  const cwd = workspace.dir;
   const stdout = [];
   const stderr = [];
   let exitCode = 0;

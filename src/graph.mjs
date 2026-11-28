@@ -1,34 +1,14 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
+/**
+ * @param {readonly import("./workspaces.mjs").Workspace[]} workspaces
+ * @returns {Map<string, Set<string>>} workspace path → paths of the workspaces depending on it
+ */
+export function buildDependentsGraph(workspaces) {
+  const pathByName = new Map(workspaces.filter(({ pkg }) => pkg?.name).map(({ pkg, path }) => [pkg.name, path]));
+  const dependents = new Map(workspaces.map(({ path }) => [path, new Set()]));
 
-function readJson(file) {
-  return JSON.parse(readFileSync(file, "utf8"));
-}
-
-export function buildDependentsGraph(root, workspaces) {
-  const nameToPath = new Map();
-  const depsByPath = new Map();
-
-  for (const wsPath of workspaces) {
-    let pkg;
-    try {
-      pkg = readJson(path.join(root, wsPath, "package.json"));
-    }
-    catch {
-      continue;
-    }
-
-    if (pkg.name) {
-      nameToPath.set(pkg.name, wsPath);
-    }
-    depsByPath.set(wsPath, { ...pkg.dependencies, ...pkg.devDependencies });
-  }
-
-  const dependents = new Map(workspaces.map((wsPath) => [wsPath, new Set()]));
-
-  for (const [wsPath, deps] of depsByPath) {
-    for (const depName of Object.keys(deps)) {
-      const depPath = nameToPath.get(depName);
+  for (const { path: wsPath, pkg } of workspaces) {
+    for (const depName of Object.keys({ ...pkg?.dependencies, ...pkg?.devDependencies })) {
+      const depPath = pathByName.get(depName);
       if (depPath && depPath !== wsPath) {
         dependents.get(depPath).add(wsPath);
       }

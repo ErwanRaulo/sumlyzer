@@ -1,7 +1,7 @@
 import { watch } from "node:fs";
 import path from "node:path";
 
-import { buildDependentsGraph, expandWithDependents } from "./graph.mjs";
+import { expandWithDependents } from "./graph.mjs";
 import { findOwningWorkspace } from "./workspaces.mjs";
 
 const IGNORED_SEGMENTS = new Set(["node_modules", "coverage", ".git"]);
@@ -50,18 +50,23 @@ function watchWorkspaces({ root, workspaces, onChange, isSuppressed, debounceMs 
 const SETTLE_COOLDOWN_MS = 500;
 
 /**
- * Calls `rerun(affected, changedPaths)` on each change, with the changed workspaces
- * and their dependents, until SIGINT/SIGTERM.
+ * Calls `rerun(affected, changed)` on each change, with the changed workspaces
+ * and the candidates among them and their dependents, until SIGINT/SIGTERM.
+ * @template {import("./workspaces.mjs").Workspace} T
+ * @param {object} params
+ * @param {import("./workspaces.mjs").Project} params.project
+ * @param {T[]} params.candidates
+ * @param {(affected: T[], changed: import("./workspaces.mjs").Workspace[]) => Promise<void>} params.rerun
  * @returns {Promise<void>}
  */
-export function watchAndRerun({ root, allPaths, workspaces, rerun }) {
-  const dependentsGraph = buildDependentsGraph(root, allPaths);
-  const byPath = new Map(workspaces.map((workspace) => [workspace.path, workspace]));
+export function watchAndRerun({ project, candidates, rerun }) {
+  const projectByPath = new Map(project.workspaces.map((workspace) => [workspace.path, workspace]));
+  const candidateByPath = new Map(candidates.map((workspace) => [workspace.path, workspace]));
   const settling = new Set();
 
   async function onChange(changedPaths) {
-    const affected = [...expandWithDependents(changedPaths, dependentsGraph)]
-      .map((wsPath) => byPath.get(wsPath))
+    const affected = [...expandWithDependents(changedPaths, project.dependents)]
+      .map((wsPath) => candidateByPath.get(wsPath))
       .filter(Boolean);
     if (affected.length === 0) {
       return;
@@ -71,7 +76,7 @@ export function watchAndRerun({ root, allPaths, workspaces, rerun }) {
       settling.add(workspace.path);
     }
     try {
-      await rerun(affected, changedPaths);
+      await rerun(affected, [...changedPaths].map((wsPath) => projectByPath.get(wsPath)));
     }
     finally {
       setTimeout(() => {
@@ -82,7 +87,12 @@ export function watchAndRerun({ root, allPaths, workspaces, rerun }) {
     }
   }
 
-  const watcher = watchWorkspaces({ root, workspaces: allPaths, isSuppressed: (wsPath) => settling.has(wsPath), onChange });
+  const watcher = watchWorkspaces({
+    root: project.root,
+    workspaces: [...projectByPath.keys()],
+    isSuppressed: (wsPath) => settling.has(wsPath),
+    onChange
+  });
 
   return new Promise((resolve) => {
     const stop = () => {

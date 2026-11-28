@@ -4,7 +4,34 @@ import path from "node:path";
 import { glob } from "glob";
 
 import { runner } from "./runner.mjs";
+import { buildDependentsGraph } from "./graph.mjs";
 import { NoWorkspacesError, InvalidPackageJsonError, RootPackageJsonError } from "./errors.mjs";
+
+/**
+ * @typedef {object} Workspace
+ * @property {string} path relative to the root, with "/" separators on every platform
+ * @property {string} name
+ * @property {string} dir absolute directory
+ * @property {Record<string, any> | null} pkg its package.json, null when it has none
+ */
+
+/**
+ * @typedef {object} ScriptPhase
+ * @property {string} event
+ * @property {string} command
+ * @property {boolean} [isMain]
+ */
+
+/** @typedef {Workspace & { phases: ScriptPhase[] }} RunnableWorkspace */
+
+/**
+ * Every workspace of the project, whether it has the script or not: the ones
+ * without it still matter to --changed and --watch, through the dependents graph.
+ * @typedef {object} Project
+ * @property {string} root
+ * @property {readonly Workspace[]} workspaces
+ * @property {Map<string, Set<string>>} dependents workspace path → paths of the workspaces depending on it
+ */
 
 export function workspaceName(wsPath) {
   return (wsPath ?? "").replace(/^workspaces[\\/]/, "");
@@ -44,7 +71,7 @@ function splitWorkspacePatterns(entries) {
   return { patterns, ignore };
 }
 
-export async function resolveWorkspacePaths(root) {
+async function resolveWorkspacePaths(root) {
   let rootPkg;
   try {
     rootPkg = readJson(path.join(root, "package.json"));
@@ -72,6 +99,42 @@ export async function resolveWorkspacePaths(root) {
   return [...resolved];
 }
 
+function readWorkspacePackage(dir) {
+  try {
+    return { pkg: readJson(path.join(dir, "package.json")) };
+  }
+  catch (error) {
+    return error.code === "ENOENT" ? { pkg: null } : { pkg: null, invalid: error.message };
+  }
+}
+
+/**
+ * Reads every workspace's package.json, once.
+ * @param {string} root
+ * @returns {Promise<Project>}
+ */
+export async function loadProject(root) {
+  const workspaces = [];
+  const invalid = [];
+
+  for (const wsPath of await resolveWorkspacePaths(root)) {
+    const dir = path.join(root, wsPath);
+    const { pkg, invalid: message } = readWorkspacePackage(dir);
+    const workspace = Object.freeze({ path: wsPath, name: workspaceName(wsPath), dir, pkg });
+
+    workspaces.push(workspace);
+    if (message !== undefined) {
+      invalid.push({ workspace, message });
+    }
+  }
+
+  if (invalid.length > 0) {
+    throw new InvalidPackageJsonError(invalid);
+  }
+
+  return { root, workspaces, dependents: buildDependentsGraph(workspaces) };
+}
+
 // pre/post hooks run like npm run does, around the main script.
 function scriptPhases(scripts, scriptName) {
   return [
@@ -81,44 +144,26 @@ function scriptPhases(scripts, scriptName) {
   ].filter((phase) => phase.command);
 }
 
-function loadWorkspace(root, wsPath, scriptName) {
-  const workspace = { path: wsPath, name: workspaceName(wsPath), pkg: null, phases: [] };
-  try {
-    workspace.pkg = readJson(path.join(root, wsPath, "package.json"));
-  }
-  catch (error) {
-    return error.code === "ENOENT" ? { kind: "absent", workspace } : { kind: "invalid", workspace, message: error.message };
-  }
-
-  if (!workspace.pkg.scripts?.[scriptName]) {
-    return { kind: "absent", workspace };
-  }
-
-  workspace.phases = scriptPhases(workspace.pkg.scripts, scriptName);
-  const kind = workspace.phases.some((phase) => runner.hasOwnReporter(phase.command)) ? "ownReporterConflict" : "runnable";
-  return { kind, workspace };
-}
-
-export function loadWorkspaces(root, wsPaths, scriptName) {
+/**
+ * The workspaces that have the script, minus those whose script sets its own
+ * test reporter, which would collide with the runner's.
+ * @param {readonly Workspace[]} workspaces
+ * @param {string} scriptName
+ * @returns {{ runnable: RunnableWorkspace[], ownReporterConflicts: RunnableWorkspace[] }}
+ */
+export function selectRunnable(workspaces, scriptName) {
   const runnable = [];
   const ownReporterConflicts = [];
-  const invalid = [];
 
-  for (const wsPath of wsPaths) {
-    const loaded = loadWorkspace(root, wsPath, scriptName);
-    if (loaded.kind === "runnable") {
-      runnable.push(loaded.workspace);
+  for (const workspace of workspaces) {
+    const scripts = workspace.pkg?.scripts;
+    if (!scripts?.[scriptName]) {
+      continue;
     }
-    else if (loaded.kind === "ownReporterConflict") {
-      ownReporterConflicts.push(loaded.workspace);
-    }
-    else if (loaded.kind === "invalid") {
-      invalid.push({ workspace: loaded.workspace, message: loaded.message });
-    }
-  }
 
-  if (invalid.length > 0) {
-    throw new InvalidPackageJsonError(invalid);
+    const withPhases = Object.freeze({ ...workspace, phases: scriptPhases(scripts, scriptName) });
+    const conflicts = withPhases.phases.some((phase) => runner.hasOwnReporter(phase.command));
+    (conflicts ? ownReporterConflicts : runnable).push(withPhases);
   }
 
   return { runnable, ownReporterConflicts };

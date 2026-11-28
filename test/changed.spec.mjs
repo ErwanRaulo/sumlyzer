@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { getChangedFiles, resolveDefaultRef, selectChangedWorkspaces, selectAffectedWorkspaces } from "../src/changed.mjs";
 import { GitDiffError } from "../src/errors.mjs";
+import { buildDependentsGraph } from "../src/graph.mjs";
 import { git, commitAll, withTempDir } from "./gitTestHelpers.mjs";
 
 const WORKSPACES = ["workspaces/app-a", "workspaces/app-b"];
@@ -144,17 +145,18 @@ describe("selectAffectedWorkspaces", () => {
       }
       await commitAll(dir, "workspaces");
 
-      const workspaces = ["lib", "app"].map((name) => ({ path: name, name }));
-      return fn({ dir, baseline, workspaces });
+      const workspaces = Object.entries(packages).map(([name, fields]) => ({ path: name, name, dir: path.join(dir, name), pkg: { name, ...fields } }));
+      const project = { root: dir, workspaces, dependents: buildDependentsGraph(workspaces) };
+      return fn({ dir, baseline, workspaces, project });
     });
   }
 
   it("returns the changed workspace, its dependents and the root-level changes", async () => {
-    await withLibAndApp(async ({ dir, workspaces }) => {
+    await withLibAndApp(async ({ dir, workspaces, project }) => {
       await writeFile(path.join(dir, "lib", "index.mjs"), "");
       await writeFile(path.join(dir, "file.txt"), "changed\n");
 
-      const selection = selectAffectedWorkspaces({ root: dir, allPaths: ["lib", "app"], workspaces, ref: "HEAD" });
+      const selection = selectAffectedWorkspaces({ project, candidates: workspaces, ref: "HEAD" });
 
       assert.deepEqual(selection, {
         hasChanges: true,
@@ -166,8 +168,8 @@ describe("selectAffectedWorkspaces", () => {
   });
 
   it("reports no changes on a clean tree", async () => {
-    await withLibAndApp(async ({ dir, workspaces }) => {
-      const selection = selectAffectedWorkspaces({ root: dir, allPaths: ["lib", "app"], workspaces, ref: "HEAD" });
+    await withLibAndApp(async ({ workspaces, project }) => {
+      const selection = selectAffectedWorkspaces({ project, candidates: workspaces, ref: "HEAD" });
 
       assert.deepEqual(selection, { hasChanges: false, rootChangeFiles: [], affected: [], dependents: [] });
     });

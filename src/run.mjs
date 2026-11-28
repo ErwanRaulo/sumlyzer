@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { resolveWorkspacePaths, loadWorkspaces } from "./workspaces.mjs";
+import { loadProject, selectRunnable } from "./workspaces.mjs";
 import { runWorkspaces } from "./schedule.mjs";
 import { writeJunitReport } from "./junitReport.mjs";
 import { resolveChangedRef, selectAffectedWorkspaces } from "./changed.mjs";
@@ -38,13 +38,20 @@ async function runOnce({ config, reporter, workspaces, junitPath }) {
   return completed.some((result) => result.exitCode !== 0) || Boolean(junit?.error);
 }
 
-// Returns the workspaces to run, or null when nothing changed.
-function selectChanged({ reporter, root, allPaths, workspaces, ref }) {
-  const changedRef = resolveChangedRef(root, ref);
+/**
+ * Returns the workspaces to run, or null when nothing changed.
+ * @param {object} params
+ * @param {typeof import("./reporter.mjs")} params.reporter
+ * @param {import("./workspaces.mjs").Project} params.project
+ * @param {import("./workspaces.mjs").RunnableWorkspace[]} params.candidates
+ * @param {string} [params.ref]
+ */
+function selectChanged({ reporter, project, candidates, ref }) {
+  const changedRef = resolveChangedRef(project.root, ref);
   reporter.printChangedRef(changedRef);
 
-  const selection = selectAffectedWorkspaces({ root, allPaths, workspaces, ref: changedRef.ref });
-  reporter.printChangedSelection({ label: changedRef.label, total: workspaces.length, selection });
+  const selection = selectAffectedWorkspaces({ project, candidates, ref: changedRef.ref });
+  reporter.printChangedSelection({ label: changedRef.label, total: candidates.length, selection });
 
   return selection.affected.length > 0 ? selection.affected : null;
 }
@@ -70,8 +77,8 @@ function selectChanged({ reporter, root, allPaths, workspaces, ref }) {
 export async function main(config, { reporter }) {
   const { root, scriptName, junitPath, changed, ref, watch } = config;
 
-  const allPaths = await resolveWorkspacePaths(root);
-  const { runnable, ownReporterConflicts } = loadWorkspaces(root, allPaths, scriptName);
+  const project = await loadProject(root);
+  const { runnable, ownReporterConflicts } = selectRunnable(project.workspaces, scriptName);
 
   reporter.printOwnReporterSkips(scriptName, ownReporterConflicts);
   if (runnable.length === 0) {
@@ -81,7 +88,7 @@ export async function main(config, { reporter }) {
 
   let workspaces = runnable;
   if (changed) {
-    workspaces = selectChanged({ reporter, root, allPaths, workspaces, ref });
+    workspaces = selectChanged({ reporter, project, candidates: workspaces, ref });
     if (workspaces === null) {
       if (junitPath) {
         reporter.printNoJunitWritten(junitPath);
@@ -94,11 +101,10 @@ export async function main(config, { reporter }) {
 
   if (watch) {
     await watchAndRerun({
-      root,
-      allPaths,
-      workspaces,
-      rerun: async (affected, changedPaths) => {
-        reporter.printWatchRerun(changedPaths, affected);
+      project,
+      candidates: workspaces,
+      rerun: async (affected, changed) => {
+        reporter.printWatchRerun(changed, affected);
         failed = (await runOnce({ config, reporter, workspaces: affected, junitPath: undefined })) || failed;
       }
     });

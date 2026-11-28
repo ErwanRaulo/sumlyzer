@@ -25,7 +25,7 @@ function binPath(root, cwd) {
 // Only the main script gets the runner's reporter: a hook running its own
 // `node --test` would otherwise overwrite the main script's counts and JUnit report.
 export function scriptEnv({ root, workspace, phase, junitDestPath }) {
-  const cwd = path.join(root, workspace.path);
+  const cwd = workspace.dir;
   const base = phase.isMain ? runner.prepareEnv(process.env, junitDestPath) : process.env;
 
   return withPath(
