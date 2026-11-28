@@ -2,6 +2,7 @@ import { watch } from "node:fs";
 import path from "node:path";
 
 import { buildDependentsGraph, expandWithDependents } from "./graph.mjs";
+import { findOwningWorkspace } from "./workspaces.mjs";
 
 const IGNORED_SEGMENTS = new Set(["node_modules", "coverage", ".git"]);
 
@@ -10,8 +11,7 @@ function isIgnored(relPath) {
 }
 
 function matchWorkspace(relPath, workspaces) {
-  const normalized = relPath.split(path.sep).join("/");
-  return workspaces.find((wsPath) => normalized === wsPath || normalized.startsWith(`${wsPath}/`));
+  return findOwningWorkspace(workspaces, relPath.split(path.sep).join("/"));
 }
 
 function watchWorkspaces({ root, workspaces, onChange, isSuppressed, debounceMs = 300 }) {

@@ -6,6 +6,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `--watch` attributed a change inside a nested workspace to its parent
+  workspace, while `--changed` already picked the innermost one.
+
 ## [1.6.0] - 2026-11-27
 
 ### Changed

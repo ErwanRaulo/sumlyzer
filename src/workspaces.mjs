@@ -10,6 +10,19 @@ export function workspaceName(wsPath) {
   return (wsPath ?? "").replace(/^workspaces[\\/]/, "");
 }
 
+// The innermost match wins: a file in a nested workspace belongs to it, not to its parent.
+export function findOwningWorkspace(wsPaths, file) {
+  let owner;
+  for (const wsPath of wsPaths) {
+    const contains = file === wsPath || file.startsWith(`${wsPath}/`);
+    if (contains && (owner === undefined || wsPath.length > owner.length)) {
+      owner = wsPath;
+    }
+  }
+
+  return owner;
+}
+
 function readJson(file) {
   return JSON.parse(readFileSync(file, "utf8"));
 }
