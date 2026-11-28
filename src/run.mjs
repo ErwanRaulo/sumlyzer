@@ -35,7 +35,7 @@ async function runOnce({ config, reporter, workspaces, junitPath }) {
   reporter.printSummary(completed, skipped);
   reporter.reportOutcome(completed);
 
-  return completed.some((result) => result.exitCode !== 0) || Boolean(junit?.error);
+  return completed.some((result) => !result.passed) || Boolean(junit?.error);
 }
 
 /**

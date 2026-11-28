@@ -1,8 +1,7 @@
-import { stripNpmNoise } from "../parseOutput.mjs";
-import { parseReporterEvents, renderFailureRecap, renderSummaryText } from "../testEventReporter.mjs";
+import { parseReporterEvents } from "./nodeTestEvents.mjs";
 
 // URL, not path: Windows' ESM loader rejects "D:\..." specifiers.
-const TEST_EVENT_REPORTER_URL = new URL("../testEventReporter.mjs", import.meta.url).href;
+const TEST_EVENT_REPORTER_URL = new URL("./nodeTestReporter.mjs", import.meta.url).href;
 
 const OWN_TEST_REPORTER_FLAG = /--test-reporter(?!-destination)\b/;
 
@@ -26,17 +25,16 @@ export function prepareEnv(env, junitDestPath) {
   return { ...rest, NODE_OPTIONS: `${existing}${testReporterFlags}${junitFlags}` };
 }
 
-// Workspaces that don't run through node:test never emit our JSON events; fall
-// back to their raw (npm-noise-stripped) output so failures are still visible.
-export function parseResult({ exitCode, stdout, stderr }) {
-  const { counts, failingTests, failures } = parseReporterEvents(stdout);
-  const fallbackOutput = stripNpmNoise(stdout + stderr).trim();
-  const failureRecap = failures.length > 0 ? renderFailureRecap(failures) : null;
+function stripNpmNoise(output) {
+  return output.replace(/^npm warn .*\n?/gm, "");
+}
 
-  return {
-    counts,
-    failingTests,
-    failureDetails: exitCode === 0 ? null : (failureRecap ?? fallbackOutput),
-    rawOutput: counts ? [renderSummaryText(counts), failureRecap].filter(Boolean).join("\n\n") : fallbackOutput
-  };
+/**
+ * Workspaces that don't run through node:test never emit our events: `output`
+ * keeps their raw (npm-noise-stripped) output so failures are still visible.
+ * @param {{ stdout: string, stderr: string }} captured
+ * @returns {{ counts: import("./nodeTestEvents.mjs").ReportedCounts | null, failures: import("./nodeTestEvents.mjs").ReportedFailure[], output: string }}
+ */
+export function parseResult({ stdout, stderr }) {
+  return { ...parseReporterEvents(stdout), output: stripNpmNoise(stdout + stderr).trim() };
 }

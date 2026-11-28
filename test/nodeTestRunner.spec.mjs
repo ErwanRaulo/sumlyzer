@@ -5,12 +5,12 @@ import { access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { hasOwnReporter, prepareEnv } from "../src/runners/nodeTest.mjs";
+import { hasOwnReporter, parseResult, prepareEnv } from "../src/runners/nodeTest.mjs";
 import { withTempDir } from "./gitTestHelpers.mjs";
 
 const execFileAsync = promisify(execFile);
 
-const REPORTER_URL = new URL("../src/testEventReporter.mjs", import.meta.url).href;
+const REPORTER_URL = new URL("../src/runners/nodeTestReporter.mjs", import.meta.url).href;
 const TEST_REPORTER_FLAGS = `--test-reporter="${REPORTER_URL}" --test-reporter-destination=stdout`;
 
 describe("prepareEnv", () => {
@@ -89,5 +89,22 @@ describe("hasOwnReporter", () => {
 
   it("does not flag a plain node --test invocation", () => {
     assert.equal(hasOwnReporter('node --test "./test/*.spec.mjs"'), false);
+  });
+});
+
+describe("parseResult", () => {
+  it("parses the reporter's events out of stdout", () => {
+    const stdout = `${JSON.stringify({ type: "test:fail", name: "boom", durationMs: 1, error: null })}\n`;
+
+    const { counts, failures } = parseResult({ stdout, stderr: "" });
+
+    assert.equal(counts, null);
+    assert.deepEqual(failures, [{ name: "boom", durationMs: 1, error: null }]);
+  });
+
+  it("keeps the raw output without npm's warn lines, for workspaces the runner can't parse", () => {
+    const { output } = parseResult({ stdout: 'npm warn Unknown env config "allow-git".\nnot ok 1\n', stderr: "Error: boom\n" });
+
+    assert.equal(output, "not ok 1\nError: boom");
   });
 });
