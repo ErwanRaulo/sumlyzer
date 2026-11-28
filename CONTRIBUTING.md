@@ -39,7 +39,8 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 
 | Module | Role |
 | --- | --- |
-| `run.mjs` | `main({ reporter, ... })`: wires the steps below, returns `{ failed }` |
+| `cliArgs.mjs` | `parseCliArgs(argv)`: validates the options into a frozen `RunConfig`, pure |
+| `run.mjs` | `main(config, { reporter })`: wires the steps below, returns `{ failed }` |
 | `workspaces.mjs` | Resolves and loads workspaces and their script phases |
 | `schedule.mjs` | Worker pool, `--concurrency`, `--ff` |
 | `workspaceProcess.mjs` | Spawns phases, kills process trees, handles interrupts |

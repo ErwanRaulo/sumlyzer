@@ -19,7 +19,8 @@ function partitionResults(results, workspaces) {
   return { completed, skipped };
 }
 
-export async function runWorkspaces({ root, workspaces, scriptName, ff, concurrency, junitDir, onStart, onResult }) {
+export async function runWorkspaces(workspaces, { config, junitDir, onStart, onResult }) {
+  const { root, scriptName, ff, concurrency } = config;
   const results = new Array(workspaces.length);
   const activeChildren = new Set();
   let stopScheduling = false;
