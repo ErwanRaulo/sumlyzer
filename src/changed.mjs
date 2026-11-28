@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 
 import { GitDiffError } from "./errors.mjs";
 import { buildDependentsGraph, expandWithDependents } from "./graph.mjs";
+import { findOwningWorkspace } from "./workspaces.mjs";
 
 function runGit(root, args, ref) {
   const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
@@ -48,14 +49,13 @@ export function resolveDefaultRef(root) {
   return { ref: upstream, label: upstream, reason: "no merge-base found" };
 }
 
-// Maps each changed file to its innermost workspace; the rest are root changes.
+// Files outside every workspace are root changes.
 export function selectChangedWorkspaces(resolvedWorkspaces, changedFiles) {
-  const sorted = [...resolvedWorkspaces].sort((a, b) => b.length - a.length);
   const workspaces = new Set();
   const rootChangeFiles = [];
 
   for (const file of changedFiles) {
-    const owner = sorted.find((wsPath) => file === wsPath || file.startsWith(`${wsPath}/`));
+    const owner = findOwningWorkspace(resolvedWorkspaces, file);
     if (owner) {
       workspaces.add(owner);
     }
