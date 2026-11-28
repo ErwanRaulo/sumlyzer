@@ -93,6 +93,19 @@ async function runPhases({ root, workspace, junitDestPath, activeChildren }) {
   };
 }
 
+/**
+ * @typedef {object} WorkspaceResult
+ * @property {import("./workspaces.mjs").RunnableWorkspace} workspace
+ * @property {number} exitCode
+ * @property {boolean} passed
+ * @property {number} durationMs
+ * @property {string} [junitDestPath]
+ * @property {import("./runners/nodeTestEvents.mjs").ReportedCounts | null} counts null when the runner's events were not found
+ * @property {import("./runners/nodeTestEvents.mjs").ReportedFailure[]} failures
+ * @property {string} output the captured output, for workspaces the runner can't parse
+ */
+
+/** @returns {Promise<WorkspaceResult>} */
 export async function runWorkspace({ root, workspace, junitDestPath, activeChildren }) {
   const start = Date.now();
   const captured = await runPhases({ root, workspace, junitDestPath, activeChildren });
@@ -100,6 +113,7 @@ export async function runWorkspace({ root, workspace, junitDestPath, activeChild
   return {
     workspace,
     exitCode: captured.exitCode,
+    passed: captured.exitCode === 0,
     durationMs: Date.now() - start,
     junitDestPath,
     ...runner.parseResult(captured)

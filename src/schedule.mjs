@@ -46,7 +46,7 @@ export async function runWorkspaces(workspaces, { config, junitDir, onStart, onR
       results[index] = result;
       onResult(workspace, result);
 
-      if (result.exitCode !== 0 && ff) {
+      if (!result.passed && ff) {
         stopScheduling = true;
       }
     }

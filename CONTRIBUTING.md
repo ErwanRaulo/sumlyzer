@@ -46,9 +46,11 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 | `schedule.mjs` | Worker pool, `--concurrency`, `--ff` |
 | `workspaceProcess.mjs` | Spawns phases, kills process trees, handles interrupts |
 | `scriptEnv.mjs` | Child environment: npm variables, `PATH`, runner options |
-| `runner.mjs` | The test runner in use (`runners/nodeTest.mjs`) |
+| `runner.mjs` | The test runner in use (`runners/nodeTest.mjs`), which returns structured results |
+| `runners/nodeTestReporter.mjs` | The `node:test` reporter, runs inside each workspace's process |
+| `runners/nodeTestEvents.mjs` | The protocol between that reporter and sumlyzer |
 | `changed.mjs`, `watch.mjs`, `junitReport.mjs` | `--changed`, `--watch`, `--junit` |
-| `reporter.mjs` | Terminal output, the only module that writes; passed to `main()` by the CLI |
+| `reporter.mjs` | Terminal output, the only module that formats and writes; passed to `main()` by the CLI |
 
 ## Conventions
 

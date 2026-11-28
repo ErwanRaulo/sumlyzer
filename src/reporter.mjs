@@ -11,6 +11,47 @@ export function formatSeconds(ms) {
   return `${seconds.toFixed(1)}s`;
 }
 
+/**
+ * @param {import("./runners/nodeTestEvents.mjs").ReportedFailure[]} failures
+ * @returns {string}
+ */
+export function renderFailureRecap(failures) {
+  return failures
+    .map(({ name, durationMs, error }) => {
+      const header = `✖ ${name} (${Number(durationMs ?? 0).toFixed(1)}ms)`;
+      const detail = error?.stack ?? error?.message ?? "";
+      return detail ? `${header}\n${detail}` : header;
+    })
+    .join("\n\n");
+}
+
+/**
+ * @param {import("./runners/nodeTestEvents.mjs").ReportedCounts} counts
+ * @returns {string}
+ */
+export function renderSummaryText(counts) {
+  return [
+    `ℹ tests ${counts.tests}`,
+    `ℹ pass ${counts.pass}`,
+    `ℹ fail ${counts.fail}`,
+    `ℹ skipped ${counts.skip}`,
+    `ℹ todo ${counts.todo}`,
+    `ℹ cancelled ${counts.cancelled}`,
+    `ℹ duration_ms ${counts.durationMs}`
+  ].join("\n");
+}
+
+function failureDetails({ failures, output }) {
+  return failures.length > 0 ? renderFailureRecap(failures) : output;
+}
+
+function ciOutput({ counts, failures, output }) {
+  if (!counts) {
+    return output;
+  }
+  return [renderSummaryText(counts), failures.length > 0 ? renderFailureRecap(failures) : null].filter(Boolean).join("\n\n");
+}
+
 // GitHub Actions: https://docs.github.com/actions/how-tos/write-workflows/choose-what-workflows-do/workflow-commands#grouping-log-lines
 export function githubGroupSyntax(env) {
   if (env.GITHUB_ACTIONS === "true") {
@@ -25,13 +66,13 @@ export function githubGroupSyntax(env) {
 export function ciGroupTitle(name, result) {
   const seconds = formatSeconds(result.durationMs);
   const countsLabel = result.counts ? ` (${result.counts.pass}/${result.counts.tests} tests)` : "";
-  const icon = result.exitCode === 0 ? "✓" : "✗";
+  const icon = result.passed ? "✓" : "✗";
   return `${icon} ${name} ${seconds}${countsLabel}`;
 }
 
 function printWorkspaceResultCi(name, result, ciGroup) {
   process.stdout.write(`${ciGroup.start(ciGroupTitle(name, result))}\n`);
-  process.stdout.write(`${result.rawOutput || "(no output captured)"}\n`);
+  process.stdout.write(`${ciOutput(result) || "(no output captured)"}\n`);
   process.stdout.write(`${ciGroup.end()}\n`);
 }
 
@@ -41,13 +82,13 @@ export function printWorkspaceResult(name, result, ciGroup = githubGroupSyntax(p
     return;
   }
 
-  if (result.exitCode === 0) {
+  if (result.passed) {
     process.stdout.write(green(`✓ ${name}\n`));
     return;
   }
 
   process.stdout.write(`\n${bold(red(`✗ ${name} failed`))} ${dim(`(exit code ${result.exitCode})`)}\n`);
-  process.stdout.write(result.failureDetails + "\n\n");
+  process.stdout.write(failureDetails(result) + "\n\n");
 }
 
 function summaryRow(status, duration, counts) {
@@ -75,8 +116,8 @@ export function printSummary(results, skipped) {
   console.log(bold("\nSummary"));
 
   const rows = {};
-  for (const { workspace, exitCode, durationMs, counts } of results) {
-    rows[workspace.name] = summaryRow(exitCode === 0 ? "PASS" : "FAIL", formatSeconds(durationMs), counts);
+  for (const { workspace, passed, durationMs, counts } of results) {
+    rows[workspace.name] = summaryRow(passed ? "PASS" : "FAIL", formatSeconds(durationMs), counts);
   }
   for (const workspace of skipped) {
     rows[workspace.name] = summaryRow("SKIPPED", "-", null);
@@ -97,7 +138,7 @@ export function printSummary(results, skipped) {
 }
 
 export function reportOutcome(results) {
-  const failed = results.filter((result) => result.exitCode !== 0);
+  const failed = results.filter((result) => !result.passed);
 
   if (failed.length === 0) {
     console.log(green(`${results.length}/${results.length} workspaces passed.`));
@@ -107,8 +148,8 @@ export function reportOutcome(results) {
   console.log(red(`${failed.length}/${results.length} workspace(s) failed:`));
   for (const result of failed) {
     console.log(red(`  ${result.workspace.name}`));
-    for (const testName of result.failingTests) {
-      console.log(dim(`    ✖ ${testName}`));
+    for (const { name } of result.failures) {
+      console.log(dim(`    ✖ ${name}`));
     }
   }
 }
