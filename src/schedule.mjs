@@ -3,7 +3,14 @@ import path from "node:path";
 import { WorkspaceLaunchError } from "./errors.mjs";
 import { ChildProcesses, runWorkspace } from "./workspaceProcess.mjs";
 
-// A slot left undefined never started (--ff stopped scheduling first): skipped.
+/** @typedef {import("./workspaces.mjs").RunnableWorkspace} RunnableWorkspace */
+/** @typedef {import("./workspaceProcess.mjs").WorkspaceResult} WorkspaceResult */
+
+/**
+ * A slot left undefined never started (--ff stopped scheduling first): skipped.
+ * @param {(WorkspaceResult | undefined)[]} results
+ * @param {RunnableWorkspace[]} workspaces
+ */
 function partitionResults(results, workspaces) {
   const completed = [];
   const skipped = [];
@@ -19,8 +26,15 @@ function partitionResults(results, workspaces) {
   return { completed, skipped };
 }
 
-// Settles as soon as the signal aborts, without waiting for the killed scripts to exit.
+/**
+ * Settles as soon as the signal aborts, without waiting for the killed scripts to exit.
+ * @template T
+ * @param {Promise<T>} promise
+ * @param {AbortSignal} signal
+ * @param {() => void} onAbort
+ */
 async function untilAborted(promise, signal, onAbort) {
+  /** @type {PromiseWithResolvers<never>} */
   const { promise: aborted, reject } = Promise.withResolvers();
   const onAbortEvent = () => {
     onAbort();
@@ -36,9 +50,20 @@ async function untilAborted(promise, signal, onAbort) {
   }
 }
 
+/**
+ * Aborting `params.signal` kills the running scripts and rejects with its reason.
+ * @param {RunnableWorkspace[]} workspaces
+ * @param {object} params
+ * @param {Pick<import("./run.mjs").RunConfig, "root" | "scriptName" | "ff" | "concurrency">} params.config
+ * @param {string | null} params.junitDir
+ * @param {AbortSignal} params.signal
+ * @param {(workspace: RunnableWorkspace) => void} params.onStart
+ * @param {(workspace: RunnableWorkspace, result: WorkspaceResult) => void} params.onResult
+ */
 export async function runWorkspaces(workspaces, { config, junitDir, signal, onStart, onResult }) {
   signal.throwIfAborted();
   const { root, scriptName, ff, concurrency } = config;
+  /** @type {(WorkspaceResult | undefined)[]} */
   const results = new Array(workspaces.length);
   const processes = new ChildProcesses();
   let stopScheduling = false;
@@ -59,7 +84,7 @@ export async function runWorkspaces(workspaces, { config, junitDir, signal, onSt
       catch (error) {
         stopScheduling = true;
         processes.killAll();
-        throw new WorkspaceLaunchError(workspace, scriptName, error);
+        throw new WorkspaceLaunchError(workspace, scriptName, /** @type {Error} */ (error));
       }
       results[index] = result;
       onResult(workspace, result);

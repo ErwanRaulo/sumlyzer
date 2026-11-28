@@ -5,15 +5,21 @@ const TEST_EVENT_REPORTER_URL = new URL("./nodeTestReporter.mjs", import.meta.ur
 
 const OWN_TEST_REPORTER_FLAG = /--test-reporter(?!-destination)\b/;
 
+/** @param {string} scriptCommand */
 export function hasOwnReporter(scriptCommand) {
   return OWN_TEST_REPORTER_FLAG.test(scriptCommand);
 }
 
 // node unescapes "\\" inside quoted NODE_OPTIONS values.
+/** @param {string} value */
 function quoteNodeOption(value) {
   return `"${value.replace(/[\\"]/g, "\\$&")}"`;
 }
 
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} [junitDestPath]
+ */
 export function prepareEnv(env, junitDestPath) {
   const existing = env.NODE_OPTIONS ? `${env.NODE_OPTIONS} ` : "";
   const testReporterFlags = `--test-reporter=${quoteNodeOption(TEST_EVENT_REPORTER_URL)} --test-reporter-destination=stdout`;
@@ -25,6 +31,7 @@ export function prepareEnv(env, junitDestPath) {
   return { ...rest, NODE_OPTIONS: `${existing}${testReporterFlags}${junitFlags}` };
 }
 
+/** @param {string} output */
 function stripNpmNoise(output) {
   return output.replace(/^npm warn .*\n?/gm, "");
 }

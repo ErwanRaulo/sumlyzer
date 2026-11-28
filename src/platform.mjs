@@ -15,7 +15,7 @@ export const posix = {
 
   killTree(child) {
     try {
-      process.kill(-child.pid, "SIGTERM");
+      process.kill(-(/** @type {number} */ (child.pid)), "SIGTERM");
     }
     catch {
       child.kill("SIGTERM");
@@ -27,7 +27,7 @@ export const posix = {
   }
 };
 
-const isPathKey = (key) => key.toUpperCase() === "PATH";
+const isPathKey = (/** @type {string} */ key) => key.toUpperCase() === "PATH";
 
 /** @type {Platform} */
 export const windows = {

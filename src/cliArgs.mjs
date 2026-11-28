@@ -15,21 +15,24 @@ const OPTIONS = /** @type {const} */ ({
   version: { type: "boolean", short: "v", default: false }
 });
 
+/** @param {string[]} argv */
 function parseOptions(argv) {
   try {
-    // Without strictNullChecks, parseArgs types every value as possibly an array.
-    return /** @type {Record<"script" | "concurrency", string> & Record<"junit" | "ref", string | undefined> & Record<"ff" | "changed" | "watch" | "help" | "version", boolean>} */ (
-      parseArgs({ args: argv, options: OPTIONS }).values
-    );
+    return parseArgs({ args: argv, options: OPTIONS }).values;
   }
   catch (error) {
-    if (error.code?.startsWith("ERR_PARSE_ARGS")) {
-      throw new UsageError(error.message);
+    const { code, message } = /** @type {NodeJS.ErrnoException} */ (error);
+    if (code?.startsWith("ERR_PARSE_ARGS")) {
+      throw new UsageError(message);
     }
     throw error;
   }
 }
 
+/**
+ * @param {string} raw
+ * @param {number} maxConcurrency
+ */
 function parseConcurrency(raw, maxConcurrency) {
   const concurrency = Number.parseInt(raw, 10);
   if (!Number.isInteger(concurrency) || concurrency < 1 || String(concurrency) !== raw) {
@@ -82,6 +85,7 @@ export function parseCliArgs(argv, { cwd, maxConcurrency }) {
   };
 }
 
+/** @param {Pick<import("./run.mjs").RunConfig, "scriptName" | "concurrency">} config */
 export function helpText({ scriptName, concurrency }) {
   return `sumlyzer [options]
 

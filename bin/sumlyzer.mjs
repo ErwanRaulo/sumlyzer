@@ -21,6 +21,7 @@ function interruptSignal() {
   return controller.signal;
 }
 
+/** @param {string[]} argv */
 async function cli(argv) {
   const parsed = parseCliArgs(argv, { cwd: process.cwd(), maxConcurrency: availableParallelism() });
   if (parsed.command === "version") {
