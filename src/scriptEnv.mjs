@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { npmScriptEnv } from "./npmScriptEnv.mjs";
-import { withPath } from "./pathEnv.mjs";
+import { currentPlatform } from "./platform.mjs";
 import { runner } from "./runner.mjs";
 
 // node_modules/.bin of the workspace and each parent up to the root, like npm run.
@@ -28,7 +28,7 @@ export function scriptEnv({ root, workspace, phase, junitDestPath }) {
   const cwd = workspace.dir;
   const base = phase.isMain ? runner.prepareEnv(process.env, junitDestPath) : process.env;
 
-  return withPath(
+  return currentPlatform.withPath(
     { ...base, ...npmScriptEnv({ pkg: workspace.pkg, pkgDir: cwd, event: phase.event, script: phase.command }) },
     binPath(root, cwd)
   );

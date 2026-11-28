@@ -54,3 +54,14 @@ export class GitDiffError extends SumlyzerError {
     this.ref = ref;
   }
 }
+
+/** Not printed: the CLI exits with 128 + the signal number, as shells do. */
+export class InterruptedError extends Error {
+  /** @param {"SIGINT" | "SIGTERM"} signal */
+  constructor(signal) {
+    super(`interrupted by ${signal}`);
+    this.name = "InterruptedError";
+    this.signal = signal;
+    this.exitCode = signal === "SIGINT" ? 130 : 143;
+  }
+}

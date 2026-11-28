@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 
 import { parseCliArgs } from "../src/cliArgs.mjs";
+import { InterruptedError } from "../src/errors.mjs";
 import { main } from "../src/run.mjs";
 
 const RUN_FIXTURE = fileURLToPath(new URL("run-fixture", import.meta.url));
@@ -31,5 +32,14 @@ describe("main", () => {
       ["pass-ws", true],
       ["custom-runner-ws", true]
     ]);
+  });
+
+  it("rejects with the signal's reason when it's aborted, without starting any workspace", async () => {
+    const { reporter, calls } = recordingReporter();
+    const { config } = parseCliArgs([], { cwd: RUN_FIXTURE, maxConcurrency: 1 });
+    const interrupted = new InterruptedError("SIGINT");
+
+    await assert.rejects(main(config, { reporter, signal: AbortSignal.abort(interrupted) }), (error) => error === interrupted);
+    assert.equal(calls.some((call) => call.name === "printWorkspaceStart"), false);
   });
 });
