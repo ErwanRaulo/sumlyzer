@@ -1,62 +1,34 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
 import { buildDependentsGraph, expandWithDependents } from "../src/graph.mjs";
 
-async function makeWorkspace(root, wsPath, pkg) {
-  const dir = path.join(root, wsPath);
-  await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, "package.json"), JSON.stringify(pkg));
+function workspace(wsPath, pkg) {
+  return { path: wsPath, name: wsPath, dir: `/root/${wsPath}`, pkg };
 }
 
 describe("buildDependentsGraph", () => {
-  it("maps a workspace to the other workspaces that depend on it", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "sumlyzer-graph-"));
-    try {
-      await makeWorkspace(root, "workspaces/base", { name: "base" });
-      await makeWorkspace(root, "workspaces/mid", { name: "mid", dependencies: { base: "*" } });
-      await makeWorkspace(root, "workspaces/top", { name: "top", devDependencies: { mid: "*" } });
+  it("maps a workspace to the other workspaces that depend on it", () => {
+    const graph = buildDependentsGraph([
+      workspace("workspaces/base", { name: "base" }),
+      workspace("workspaces/mid", { name: "mid", dependencies: { base: "*" } }),
+      workspace("workspaces/top", { name: "top", devDependencies: { mid: "*" } })
+    ]);
 
-      const graph = buildDependentsGraph(root, ["workspaces/base", "workspaces/mid", "workspaces/top"]);
-
-      assert.deepEqual([...graph.get("workspaces/base")], ["workspaces/mid"]);
-      assert.deepEqual([...graph.get("workspaces/mid")], ["workspaces/top"]);
-      assert.deepEqual([...graph.get("workspaces/top")], []);
-    }
-    finally {
-      await rm(root, { recursive: true, force: true });
-    }
+    assert.deepEqual([...graph.get("workspaces/base")], ["workspaces/mid"]);
+    assert.deepEqual([...graph.get("workspaces/mid")], ["workspaces/top"]);
+    assert.deepEqual([...graph.get("workspaces/top")], []);
   });
 
-  it("ignores dependencies that aren't other workspaces", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "sumlyzer-graph-"));
-    try {
-      await makeWorkspace(root, "workspaces/base", { name: "base", dependencies: { lodash: "^4.0.0" } });
+  it("ignores dependencies that aren't other workspaces, and self-references", () => {
+    const graph = buildDependentsGraph([workspace("workspaces/base", { name: "base", dependencies: { lodash: "^4.0.0", base: "*" } })]);
 
-      const graph = buildDependentsGraph(root, ["workspaces/base"]);
-
-      assert.deepEqual([...graph.get("workspaces/base")], []);
-    }
-    finally {
-      await rm(root, { recursive: true, force: true });
-    }
+    assert.deepEqual([...graph.get("workspaces/base")], []);
   });
 
-  it("skips a workspace whose package.json can't be read", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "sumlyzer-graph-"));
-    try {
-      await mkdir(path.join(root, "workspaces/broken"), { recursive: true });
+  it("keeps a workspace without a package.json as a node with no dependents", () => {
+    const graph = buildDependentsGraph([workspace("workspaces/empty", null)]);
 
-      const graph = buildDependentsGraph(root, ["workspaces/broken"]);
-
-      assert.deepEqual([...graph.get("workspaces/broken")], []);
-    }
-    finally {
-      await rm(root, { recursive: true, force: true });
-    }
+    assert.deepEqual([...graph.get("workspaces/empty")], []);
   });
 });
 

@@ -1,7 +1,5 @@
 import { styleText } from "node:util";
 
-import { workspaceName } from "./workspaces.mjs";
-
 const green = (str) => styleText("green", str);
 export const red = (str) => styleText("red", str);
 const blue = (str) => styleText("blue", str);
@@ -154,8 +152,8 @@ export function printJunitReport({ destination, missing, error }) {
   }
 }
 
-export function printWatchRerun(changedPaths, affected) {
-  const changedNames = [...changedPaths].map(workspaceName).join(", ");
+export function printWatchRerun(changed, affected) {
+  const changedNames = changed.map((workspace) => workspace.name).join(", ");
   const affectedNames = affected.map((workspace) => workspace.name).join(", ");
   console.log(dim(`\n[watch] change detected in ${changedNames} → re-running: ${affectedNames}\n`));
 }

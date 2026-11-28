@@ -2,23 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { formatSeconds, githubGroupSyntax, ciGroupTitle } from "../src/reporter.mjs";
-import { workspaceName } from "../src/workspaces.mjs";
-
-describe("workspaceName", () => {
-  it("strips the workspaces/ prefix", () => {
-    assert.equal(workspaceName("workspaces/utils"), "utils");
-  });
-
-  it("leaves paths without the prefix untouched", () => {
-    assert.equal(workspaceName("packages/utils"), "packages/utils");
-  });
-
-  it("handles unexpected paths", () => {
-    assert.equal(workspaceName(undefined), "");
-    assert.equal(workspaceName(null), "");
-    assert.equal(workspaceName(""), "");
-  });
-});
 
 describe("formatSeconds", () => {
   it("formats milliseconds as seconds with one decimal", () => {
