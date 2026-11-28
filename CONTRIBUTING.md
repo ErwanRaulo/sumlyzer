@@ -41,7 +41,8 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 | --- | --- |
 | `cliArgs.mjs` | `parseCliArgs(argv)`: validates the options into a frozen `RunConfig`, pure |
 | `run.mjs` | `main(config, { reporter })`: wires the steps below, returns `{ failed }` |
-| `workspaces.mjs` | Resolves and loads workspaces and their script phases |
+| `workspaces.mjs` | `loadProject()`: reads every `package.json` once; `selectRunnable()`: script phases |
+| `graph.mjs` | Dependents graph, pure: built from the loaded `package.json` files |
 | `schedule.mjs` | Worker pool, `--concurrency`, `--ff` |
 | `workspaceProcess.mjs` | Spawns phases, kills process trees, handles interrupts |
 | `scriptEnv.mjs` | Child environment: npm variables, `PATH`, runner options |

@@ -1,7 +1,23 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { findOwningWorkspace } from "../src/workspaces.mjs";
+import { findOwningWorkspace, selectRunnable, workspaceName } from "../src/workspaces.mjs";
+
+describe("workspaceName", () => {
+  it("strips the workspaces/ prefix", () => {
+    assert.equal(workspaceName("workspaces/utils"), "utils");
+  });
+
+  it("leaves paths without the prefix untouched", () => {
+    assert.equal(workspaceName("packages/utils"), "packages/utils");
+  });
+
+  it("handles unexpected paths", () => {
+    assert.equal(workspaceName(undefined), "");
+    assert.equal(workspaceName(null), "");
+    assert.equal(workspaceName(""), "");
+  });
+});
 
 describe("findOwningWorkspace", () => {
   it("returns the workspace containing the file", () => {
@@ -25,5 +41,43 @@ describe("findOwningWorkspace", () => {
 
   it("returns undefined for a file outside every workspace", () => {
     assert.equal(findOwningWorkspace(["workspaces/a"], "README.md"), undefined);
+  });
+});
+
+describe("selectRunnable", () => {
+  function workspace(name, scripts) {
+    return { path: `workspaces/${name}`, name, dir: `/root/workspaces/${name}`, pkg: scripts === undefined ? null : { name, scripts } };
+  }
+
+  it("keeps the workspaces with the script, with their pre/post phases around it", () => {
+    const { runnable } = selectRunnable([workspace("a", { pretest: "echo pre", test: "node --test", build: "tsc" })], "test");
+
+    assert.deepEqual(runnable.map((ws) => ws.phases), [[
+      { event: "pretest", command: "echo pre" },
+      { event: "test", command: "node --test", isMain: true }
+    ]]);
+  });
+
+  it("drops the workspaces without the script or without a package.json", () => {
+    const { runnable, ownReporterConflicts } = selectRunnable([workspace("a", { build: "tsc" }), workspace("b")], "test");
+
+    assert.deepEqual(runnable, []);
+    assert.deepEqual(ownReporterConflicts, []);
+  });
+
+  it("sets aside the workspaces whose script sets its own --test-reporter", () => {
+    const { runnable, ownReporterConflicts } = selectRunnable([workspace("a", { test: "node --test --test-reporter=spec" })], "test");
+
+    assert.deepEqual(runnable, []);
+    assert.deepEqual(ownReporterConflicts.map((ws) => ws.name), ["a"]);
+  });
+
+  it("doesn't mutate the workspaces it's given", () => {
+    const original = workspace("a", { test: "node --test" });
+
+    const { runnable: [selected] } = selectRunnable([original], "test");
+
+    assert.notEqual(selected, original);
+    assert.equal("phases" in original, false);
   });
 });

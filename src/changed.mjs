@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 
 import { GitDiffError } from "./errors.mjs";
-import { buildDependentsGraph, expandWithDependents } from "./graph.mjs";
+import { expandWithDependents } from "./graph.mjs";
 import { findOwningWorkspace } from "./workspaces.mjs";
 
 function runGit(root, args, ref) {
@@ -73,12 +73,12 @@ export function resolveChangedRef(root, explicitRef) {
     : { ...resolveDefaultRef(root), autoDetected: true };
 }
 
-// The workspaces changed since `ref`, plus their dependents.
-export function selectAffectedWorkspaces({ root, allPaths, workspaces, ref }) {
-  const changedFiles = getChangedFiles(root, ref);
+export function selectAffectedWorkspaces({ project, candidates, ref }) {
+  const changedFiles = getChangedFiles(project.root, ref);
+  const allPaths = project.workspaces.map((workspace) => workspace.path);
   const { workspaces: changedPaths, rootChangeFiles } = selectChangedWorkspaces(allPaths, changedFiles);
-  const affectedPaths = expandWithDependents(changedPaths, buildDependentsGraph(root, allPaths));
-  const affected = workspaces.filter((workspace) => affectedPaths.has(workspace.path));
+  const affectedPaths = expandWithDependents(changedPaths, project.dependents);
+  const affected = candidates.filter((workspace) => affectedPaths.has(workspace.path));
 
   return {
     hasChanges: changedFiles.length > 0,
