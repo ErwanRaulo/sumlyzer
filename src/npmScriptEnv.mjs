@@ -2,6 +2,11 @@ import path from "node:path";
 
 // Mirrors @npmcli/run-script: package fields flattened to npm_package_<path>,
 // with arrays indexed, null/false as "" and undefined skipped.
+/**
+ * @param {Record<string, unknown>} fields
+ * @param {string} prefix
+ * @param {Record<string, string>} [env]
+ */
 function flattenPackageFields(fields, prefix, env = {}) {
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined) {
@@ -14,7 +19,7 @@ function flattenPackageFields(fields, prefix, env = {}) {
       value.forEach((item, index) => flattenPackageFields({ [`${key}_${index}`]: item }, prefix, env));
     }
     else if (typeof value === "object") {
-      flattenPackageFields(value, `${prefix}${key}_`, env);
+      flattenPackageFields(/** @type {Record<string, unknown>} */ (value), `${prefix}${key}_`, env);
     }
     else {
       env[`${prefix}${key}`] = String(value);
@@ -26,6 +31,7 @@ function flattenPackageFields(fields, prefix, env = {}) {
 
 // The variables npm run sets for a lifecycle script, so a workspace script behaves
 // the same under sumlyzer. Only the fields npm itself exposes (npm/rfcs#183).
+/** @param {{ pkg: Record<string, any>, pkgDir: string, event: string, script: string }} params */
 export function npmScriptEnv({ pkg, pkgDir, event, script }) {
   return {
     ...flattenPackageFields({

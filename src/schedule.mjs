@@ -1,9 +1,16 @@
 import path from "node:path";
 
 import { WorkspaceLaunchError } from "./errors.mjs";
-import { killAll, runWorkspace, withInterruptHandling } from "./workspaceProcess.mjs";
+import { ChildProcesses, runWorkspace } from "./workspaceProcess.mjs";
 
-// A slot left undefined never started (--ff stopped scheduling first): skipped.
+/** @typedef {import("./workspaces.mjs").RunnableWorkspace} RunnableWorkspace */
+/** @typedef {import("./workspaceProcess.mjs").WorkspaceResult} WorkspaceResult */
+
+/**
+ * A slot left undefined never started (--ff stopped scheduling first): skipped.
+ * @param {(WorkspaceResult | undefined)[]} results
+ * @param {RunnableWorkspace[]} workspaces
+ */
 function partitionResults(results, workspaces) {
   const completed = [];
   const skipped = [];
@@ -19,15 +26,51 @@ function partitionResults(results, workspaces) {
   return { completed, skipped };
 }
 
-export async function runWorkspaces(workspaces, { config, junitDir, onStart, onResult }) {
+/**
+ * Settles as soon as the signal aborts, without waiting for the killed scripts to exit.
+ * @template T
+ * @param {Promise<T>} promise
+ * @param {AbortSignal} signal
+ * @param {() => void} onAbort
+ */
+async function untilAborted(promise, signal, onAbort) {
+  /** @type {PromiseWithResolvers<never>} */
+  const { promise: aborted, reject } = Promise.withResolvers();
+  const onAbortEvent = () => {
+    onAbort();
+    reject(signal.reason);
+  };
+  signal.addEventListener("abort", onAbortEvent, { once: true });
+
+  try {
+    return await Promise.race([promise, aborted]);
+  }
+  finally {
+    signal.removeEventListener("abort", onAbortEvent);
+  }
+}
+
+/**
+ * Aborting `params.signal` kills the running scripts and rejects with its reason.
+ * @param {RunnableWorkspace[]} workspaces
+ * @param {object} params
+ * @param {Pick<import("./run.mjs").RunConfig, "root" | "scriptName" | "ff" | "concurrency">} params.config
+ * @param {string | null} params.junitDir
+ * @param {AbortSignal} params.signal
+ * @param {(workspace: RunnableWorkspace) => void} params.onStart
+ * @param {(workspace: RunnableWorkspace, result: WorkspaceResult) => void} params.onResult
+ */
+export async function runWorkspaces(workspaces, { config, junitDir, signal, onStart, onResult }) {
+  signal.throwIfAborted();
   const { root, scriptName, ff, concurrency } = config;
+  /** @type {(WorkspaceResult | undefined)[]} */
   const results = new Array(workspaces.length);
-  const activeChildren = new Set();
+  const processes = new ChildProcesses();
   let stopScheduling = false;
   let nextIndex = 0;
 
   async function worker() {
-    while (!stopScheduling && nextIndex < workspaces.length) {
+    while (!stopScheduling && !signal.aborted && nextIndex < workspaces.length) {
       const index = nextIndex++;
       const workspace = workspaces[index];
       onStart(workspace);
@@ -36,24 +79,25 @@ export async function runWorkspaces(workspaces, { config, junitDir, onStart, onR
 
       let result;
       try {
-        result = await runWorkspace({ root, workspace, junitDestPath, activeChildren });
+        result = await runWorkspace({ root, workspace, junitDestPath, processes });
       }
       catch (error) {
         stopScheduling = true;
-        killAll(activeChildren);
-        throw new WorkspaceLaunchError(workspace, scriptName, error);
+        processes.killAll();
+        throw new WorkspaceLaunchError(workspace, scriptName, /** @type {Error} */ (error));
       }
       results[index] = result;
       onResult(workspace, result);
 
-      if (result.exitCode !== 0 && ff) {
+      if (!result.passed && ff) {
         stopScheduling = true;
       }
     }
   }
 
   const workerCount = Math.max(1, Math.min(concurrency, workspaces.length));
-  await withInterruptHandling(activeChildren, () => Promise.all(Array.from({ length: workerCount }, worker)));
+  const workers = Promise.all(Array.from({ length: workerCount }, worker));
+  await untilAborted(workers, signal, () => processes.killAll());
 
   return partitionResults(results, workspaces);
 }

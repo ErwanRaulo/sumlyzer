@@ -1,3 +1,5 @@
+import { FAIL_EVENT, SUMMARY_EVENT } from "./nodeTestEvents.mjs";
+
 /**
  * @typedef {object} NodeTestFailEvent
  * @property {"test:fail"} type
@@ -26,32 +28,8 @@
 /** @typedef {NodeTestFailEvent | NodeTestSummaryEvent | { type: string, data: object }} NodeTestEvent */
 
 /**
- * @typedef {object} ReportedError
- * @property {string} message
- * @property {string | null} stack
- */
-
-/**
- * @typedef {object} ReportedFailure
- * @property {string} name
- * @property {number} durationMs
- * @property {ReportedError | null} error
- */
-
-/**
- * @typedef {object} ReportedCounts
- * @property {number} tests
- * @property {number} pass
- * @property {number} fail
- * @property {number} skip
- * @property {number} todo
- * @property {number} cancelled
- * @property {number} [durationMs] present once merged with the summary's own duration in parseReporterEvents
- */
-
-/**
  * @param {Error & { cause?: Error }} [error]
- * @returns {ReportedError | null}
+ * @returns {import("./nodeTestEvents.mjs").ReportedError | null}
  */
 function pickError(error) {
   if (!error) {
@@ -89,15 +67,16 @@ function isAggregateSummary(data) {
 }
 
 /**
- * The node:test custom reporter. Runs inside the spawned workspace's process.
+ * The node:test custom reporter. Runs inside the spawned workspace's process,
+ * so it only imports the protocol.
  * @param {AsyncIterable<NodeTestEvent>} source
  * @returns {AsyncGenerator<string>}
  */
-export default async function* testEventReporter(source) {
+export default async function* nodeTestReporter(source) {
   for await (const event of source) {
     if (isFailEvent(event)) {
       const line = {
-        type: "test:fail",
+        type: FAIL_EVENT,
         name: event.data.name,
         durationMs: event.data.details?.duration_ms ?? 0,
         error: pickError(event.data.details?.error)
@@ -109,7 +88,7 @@ export default async function* testEventReporter(source) {
     if (isSummaryEvent(event) && isAggregateSummary(event.data)) {
       const { counts, duration_ms: durationMs } = event.data;
       const line = {
-        type: "test:summary",
+        type: SUMMARY_EVENT,
         counts: {
           tests: counts.tests,
           pass: counts.passed,
@@ -123,75 +102,4 @@ export default async function* testEventReporter(source) {
       yield `${JSON.stringify(line)}\n`;
     }
   }
-}
-
-/**
- * Parses the JSON lines emitted by {@link testEventReporter} back out of a workspace's
- * captured stdout, running in the parent process.
- * @param {string} output
- * @returns {{ counts: ReportedCounts | null, failingTests: string[], failures: ReportedFailure[] }}
- */
-export function parseReporterEvents(output) {
-  let counts = null;
-  let durationMs = null;
-  const failures = [];
-
-  for (const rawLine of output.split("\n")) {
-    const line = rawLine.trim();
-    if (!line) {
-      continue;
-    }
-
-    let event;
-    try {
-      event = JSON.parse(line);
-    }
-    catch {
-      continue;
-    }
-
-    if (event?.type === "test:fail" && typeof event.name === "string") {
-      failures.push({ name: event.name, durationMs: event.durationMs, error: event.error });
-    }
-    else if (event?.type === "test:summary" && event.counts) {
-      counts = event.counts;
-      durationMs = event.durationMs;
-    }
-  }
-
-  return {
-    counts: counts ? { ...counts, durationMs } : null,
-    failingTests: failures.map((failure) => failure.name),
-    failures
-  };
-}
-
-/**
- * @param {ReportedFailure[]} failures
- * @returns {string}
- */
-export function renderFailureRecap(failures) {
-  return failures
-    .map(({ name, durationMs, error }) => {
-      const header = `✖ ${name} (${Number(durationMs ?? 0).toFixed(1)}ms)`;
-      const detail = error?.stack ?? error?.message ?? "";
-      return detail ? `${header}\n${detail}` : header;
-    })
-    .join("\n\n");
-}
-
-/**
- * @param {ReportedCounts} counts
- * @returns {string}
- */
-export function renderSummaryText(counts) {
-  return [
-    `ℹ tests ${counts.tests}`,
-    `ℹ pass ${counts.pass}`,
-    `ℹ fail ${counts.fail}`,
-    `ℹ skipped ${counts.skip}`,
-    `ℹ todo ${counts.todo}`,
-    `ℹ cancelled ${counts.cancelled}`,
-    `ℹ duration_ms ${counts.durationMs}`
-  ].join("\n");
 }

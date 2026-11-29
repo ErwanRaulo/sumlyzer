@@ -1,0 +1,88 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+
+import nodeTestReporter from "../src/runners/nodeTestReporter.mjs";
+
+async function* fakeSource(events) {
+  for (const event of events) {
+    yield event;
+  }
+}
+
+async function collectLines(events) {
+  const lines = [];
+  for await (const line of nodeTestReporter(fakeSource(events))) {
+    lines.push(JSON.parse(line));
+  }
+  return lines;
+}
+
+describe("nodeTestReporter (the node:test custom reporter itself)", () => {
+  it("turns a test:fail event into a JSON line, picking the error's message/stack explicitly", async () => {
+    const error = new Error("expected 2 to equal 3");
+    const lines = await collectLines([
+      { type: "test:fail", data: { name: "some assertion", details: { duration_ms: 4.2, error } } }
+    ]);
+
+    assert.deepEqual(lines, [{
+      type: "test:fail",
+      name: "some assertion",
+      durationMs: 4.2,
+      error: { message: "expected 2 to equal 3", stack: error.stack }
+    }]);
+  });
+
+  it("prefers the cause's stack (with file:line) over the wrapper error's own frameless stack", async () => {
+    const cause = new Error("2 !== 3");
+    const wrapper = new Error("Expected values to be strictly equal");
+    wrapper.stack = "Error [ERR_TEST_FAILURE]: Expected values to be strictly equal";
+    wrapper.cause = cause;
+
+    const lines = await collectLines([
+      { type: "test:fail", data: { name: "some assertion", details: { duration_ms: 4.2, error: wrapper } } }
+    ]);
+
+    assert.equal(lines[0].error.stack, cause.stack);
+  });
+
+  it("falls back to String(error) when the failure's error has no message", async () => {
+    const lines = await collectLines([
+      { type: "test:fail", data: { name: "weird failure", details: { duration_ms: 0, error: "not an Error instance" } } }
+    ]);
+
+    assert.equal(lines[0].error.message, "not an Error instance");
+    assert.equal(lines[0].error.stack, null);
+  });
+
+  it("reports no error when the failure event carries none", async () => {
+    const lines = await collectLines([
+      { type: "test:fail", data: { name: "no error attached", details: {} } }
+    ]);
+
+    assert.equal(lines[0].error, null);
+    assert.equal(lines[0].durationMs, 0);
+  });
+
+  it("only emits the aggregate test:summary (the one without a file), skipping per-file summaries", async () => {
+    const lines = await collectLines([
+      { type: "test:summary", data: { file: "/repo/test/a.spec.mjs", counts: { tests: 1, passed: 1, failed: 0, skipped: 0, todo: 0, cancelled: 0 }, duration_ms: 1 } },
+      { type: "test:summary", data: { file: undefined, counts: { tests: 4, passed: 2, failed: 2, skipped: 0, todo: 0, cancelled: 0 }, duration_ms: 88 } }
+    ]);
+
+    assert.deepEqual(lines, [{
+      type: "test:summary",
+      counts: { tests: 4, pass: 2, fail: 2, skip: 0, todo: 0, cancelled: 0 },
+      durationMs: 88
+    }]);
+  });
+
+  it("ignores event types we don't care about", async () => {
+    const lines = await collectLines([
+      { type: "test:pass", data: { name: "irrelevant" } },
+      { type: "test:start", data: {} },
+      { type: "test:diagnostic", data: {} }
+    ]);
+
+    assert.deepEqual(lines, []);
+  });
+});
