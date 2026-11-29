@@ -5,7 +5,7 @@ import { AstAnalyser } from "@nodesecure/js-x-ray";
 const scanner = new AstAnalyser();
 const findings = [];
 
-const mjsFiles = (file) => file.endsWith(".mjs")
+const mjsFiles = (/** @type {string} */ file) => file.endsWith(".mjs")
 
 const files =  ["bin", "src"].flatMap((dir) =>
   readdirSync(dir, { recursive: true, encoding: "utf8" })

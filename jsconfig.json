@@ -1,11 +1,11 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
+    "target": "ES2024",
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "allowJs": true,
     "checkJs": true,
-    "strict": false,
+    "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
     "types": ["node"]

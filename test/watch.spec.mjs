@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdtemp, cp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -22,6 +23,18 @@ function spawnWatch(cwd) {
   });
 
   return { child, getStdout: () => stdout };
+}
+
+const execFileAsync = promisify(execFile);
+
+async function isRunning(pattern) {
+  try {
+    const { stdout } = await execFileAsync("pgrep", ["-f", pattern]);
+    return stdout.trim().length > 0;
+  }
+  catch {
+    return false;
+  }
 }
 
 function waitFor(predicate, timeoutMs = 10000) {
@@ -118,6 +131,32 @@ describe("sumlyzer --watch", () => {
 
       assert.equal(code, 0);
       assert.match(getStdout(), /\[watch\] stopping\./);
+    });
+  });
+
+  it("stops cleanly on SIGINT during a re-run, killing the script it was running", { skip: process.platform === "win32" && "no POSIX signals on Windows" }, async () => {
+    await withWatchFixture(async ({ cwd, child, getStdout, exitPromise }) => {
+      await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
+
+      const marker = `sumlyzer-watch-rerun-${process.pid}-${Date.now()}`;
+      await writeFile(
+        path.join(cwd, "workspaces/dependent/run.mjs"),
+        // The marker is on the command line, for pgrep, of a process the script itself starts.
+        `import { spawn } from "node:child_process";\nspawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "${marker}"], { stdio: "inherit" });\n`
+      );
+      await waitFor(() => /re-running: dependent/.test(getStdout()));
+      const deadline = Date.now() + 10_000;
+      while (!(await isRunning(marker)) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      assert.ok(await isRunning(marker), "the re-run's script never started");
+
+      child.kill("SIGINT");
+      const [code] = await exitPromise;
+
+      assert.equal(code, 0);
+      assert.match(getStdout(), /\[watch\] stopping\./);
+      assert.equal(await isRunning(marker), false);
     });
   });
 });

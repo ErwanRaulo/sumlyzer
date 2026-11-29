@@ -1,20 +1,25 @@
-import { stripNpmNoise } from "../parseOutput.mjs";
-import { parseReporterEvents, renderFailureRecap, renderSummaryText } from "../testEventReporter.mjs";
+import { parseReporterEvents } from "./nodeTestEvents.mjs";
 
 // URL, not path: Windows' ESM loader rejects "D:\..." specifiers.
-const TEST_EVENT_REPORTER_URL = new URL("../testEventReporter.mjs", import.meta.url).href;
+const TEST_EVENT_REPORTER_URL = new URL("./nodeTestReporter.mjs", import.meta.url).href;
 
 const OWN_TEST_REPORTER_FLAG = /--test-reporter(?!-destination)\b/;
 
+/** @param {string} scriptCommand */
 export function hasOwnReporter(scriptCommand) {
   return OWN_TEST_REPORTER_FLAG.test(scriptCommand);
 }
 
 // node unescapes "\\" inside quoted NODE_OPTIONS values.
+/** @param {string} value */
 function quoteNodeOption(value) {
   return `"${value.replace(/[\\"]/g, "\\$&")}"`;
 }
 
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} [junitDestPath]
+ */
 export function prepareEnv(env, junitDestPath) {
   const existing = env.NODE_OPTIONS ? `${env.NODE_OPTIONS} ` : "";
   const testReporterFlags = `--test-reporter=${quoteNodeOption(TEST_EVENT_REPORTER_URL)} --test-reporter-destination=stdout`;
@@ -26,17 +31,16 @@ export function prepareEnv(env, junitDestPath) {
   return { ...rest, NODE_OPTIONS: `${existing}${testReporterFlags}${junitFlags}` };
 }
 
-// Workspaces that don't run through node:test never emit our JSON events; fall
-// back to their raw (npm-noise-stripped) output so failures are still visible.
-export function parseResult({ exitCode, stdout, stderr }) {
-  const { counts, failingTests, failures } = parseReporterEvents(stdout);
-  const fallbackOutput = stripNpmNoise(stdout + stderr).trim();
-  const failureRecap = failures.length > 0 ? renderFailureRecap(failures) : null;
+/** @param {string} output */
+function stripNpmNoise(output) {
+  return output.replace(/^npm warn .*\n?/gm, "");
+}
 
-  return {
-    counts,
-    failingTests,
-    failureDetails: exitCode === 0 ? null : (failureRecap ?? fallbackOutput),
-    rawOutput: counts ? [renderSummaryText(counts), failureRecap].filter(Boolean).join("\n\n") : fallbackOutput
-  };
+/**
+ * Workspaces that don't run through node:test never emit our events: `output`
+ * keeps their raw (npm-noise-stripped) output so failures are still visible.
+ * @param {{ stdout: string, stderr: string }} captured
+ */
+export function parseResult({ stdout, stderr }) {
+  return { ...parseReporterEvents(stdout), output: stripNpmNoise(stdout + stderr).trim() };
 }
