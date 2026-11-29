@@ -24,7 +24,8 @@
     "postversion": "git push && git push --tags",
     "prepublishOnly": "npm test",
     "release": "npm publish --dry-run",
-    "typecheck": "tsc -p jsconfig.json"
+    "typecheck": "tsc -p jsconfig.json",
+    "lint": "eslint"
   },
   "keywords": [
     "npm workspaces test output",
@@ -55,8 +56,10 @@
   },
   "homepage": "https://github.com/ErwanRaulo/sumlyzer#readme",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@nodesecure/js-x-ray": "^16.2.0",
     "@types/node": "^26.6.10",
+    "eslint": "^10.16.0",
     "fast-xml-parser": "^5.12.1",
     "typescript": "~6.0.3"
   },

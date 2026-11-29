@@ -7,6 +7,7 @@ Read [CONTRIBUTING.md](./CONTRIBUTING.md) first: its scope, architecture table a
 - `npm test`: every `test/*.spec.mjs`
 - `npm run test:coverage`: same, with the thresholds CI enforces (95% lines and functions, 85% branches)
 - `npm run typecheck`: `tsc` in strict mode over `bin/`, `src/`, `scripts/`
+- `npm run lint`: ESLint, including the architecture rules below
 - `npm run security-scan`: js-x-ray, needs Node.js >= 24
 - `node bin/sumlyzer.mjs` from a fixture in `test/` to try the CLI
 
@@ -21,7 +22,7 @@ Read [CONTRIBUTING.md](./CONTRIBUTING.md) first: its scope, architecture table a
 
 ## Before opening a PR
 
-- `npm test` and `npm run typecheck` pass.
+- `npm test`, `npm run typecheck` and `npm run lint` pass.
 - A refactoring leaves the output identical on the fixtures; a bug fix comes with a test that fails on `main`; a performance claim is measured.
 - User-facing changes get a line under `## [Unreleased]` in CHANGELOG.md.
 

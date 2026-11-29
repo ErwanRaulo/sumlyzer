@@ -8,6 +8,7 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "maxNodeModuleJsDepth": 0,
     "types": ["node"]
   },
   "include": ["bin/**/*.mjs", "src/**/*.mjs", "scripts/**/*.mjs"],
