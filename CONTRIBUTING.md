@@ -26,6 +26,7 @@ npm ci
 ```
 npm test
 npm run typecheck
+npm run lint
 ```
 
 Try the CLI against a real npm workspaces project while you're at it:
@@ -62,6 +63,8 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
   state. End-to-end behavior goes through the CLI (`test/cli.spec.mjs`).
 - `src/` never calls `process.exit()` nor listens to signals: the CLI owns
   both, and stops a run through the `AbortSignal` it passes to `main()`.
+  `npm run lint` enforces it, along with "only `reporter.mjs` writes
+  output" (see `eslint.config.mjs`).
 - Only export what `bin/sumlyzer.mjs` or the test suite actually import.
   Everything else stays internal (see `package.json`, which has no `main` /
   `exports`, the CLI is the only public surface).
