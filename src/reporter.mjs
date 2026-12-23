@@ -92,9 +92,10 @@ function extraCountsFootnote(results, key, label) {
 
 /**
  * @param {WorkspaceResult[]} results
- * @param {Workspace[]} skipped
+ * @param {Workspace[]} skipped by --ff
+ * @param {Workspace[]} ownReporterConflicts
  */
-export function printSummary(results, skipped) {
+export function printSummary(results, skipped, ownReporterConflicts) {
   console.log(bold("\nSummary"));
 
   /** @type {Record<string, ReturnType<typeof summaryRow>>} */
@@ -102,7 +103,7 @@ export function printSummary(results, skipped) {
   for (const { workspace, passed, durationMs, counts } of results) {
     rows[workspace.name] = summaryRow(passed ? "PASS" : "FAIL", formatSeconds(durationMs), counts);
   }
-  for (const workspace of skipped) {
+  for (const workspace of [...skipped, ...ownReporterConflicts]) {
     rows[workspace.name] = summaryRow("SKIPPED", "-", null);
   }
 
@@ -117,6 +118,9 @@ export function printSummary(results, skipped) {
 
   if (skipped.length > 0) {
     console.log(dim(`${skipped.length} workspace(s) skipped (--ff): ${skipped.map((workspace) => workspace.name).join(", ")}`));
+  }
+  if (ownReporterConflicts.length > 0) {
+    console.log(dim(`${ownReporterConflicts.length} workspace(s) skipped (own --test-reporter): ${ownReporterConflicts.map((workspace) => workspace.name).join(", ")}`));
   }
 }
 

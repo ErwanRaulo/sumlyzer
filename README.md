@@ -71,7 +71,7 @@ Exit code: `0` if every workspace passes, `1` if one fails or on an error, `130`
 - **`--watch`**: ignores `node_modules`, `coverage`, dotfiles, and the files a script writes during the first run. Stop with `Ctrl+C`.
 - **Dependents** (`--changed`, `--watch`) are followed transitively through `dependencies` and `devDependencies`.
 - **GitHub Actions**: each workspace's output is folded in a `::group::` block.
-- A workspace whose script sets its own `--test-reporter` is skipped: it would collide with sumlyzer's.
+- A workspace whose script sets its own `--test-reporter` is skipped, and listed as such in the summary: it would collide with sumlyzer's.
 
 npm has no fail-fast for `--workspaces` yet, see [npm/rfcs#575](https://github.com/npm/rfcs/issues/575).
 

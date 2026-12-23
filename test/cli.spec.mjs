@@ -618,6 +618,14 @@ describe("sumlyzer run behavior", () => {
     assert.match(stdout, /1\/1 workspaces passed\./);
   });
 
+  it("lists the workspaces skipped for their own reporter in the summary", async () => {
+    const { stdout } = await runCli([], OWN_REPORTER_FIXTURE);
+    const summary = stdout.slice(stdout.indexOf("Summary"));
+
+    assert.match(summary, /own-reporter-ws\s*│\s*'SKIPPED'/);
+    assert.match(summary, /3 workspace\(s\) skipped \(own --test-reporter\): own-reporter-ws, pretest-reporter-ws, posttest-reporter-ws/);
+  });
+
   it("also skips a workspace whose pretest (not the main script) sets --test-reporter", async () => {
     const { stdout, code } = await runCli([], OWN_REPORTER_FIXTURE);
 
