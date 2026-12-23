@@ -5,7 +5,8 @@ import path from "node:path";
 import { loadProject, selectRunnable } from "./workspaces.mjs";
 import { runWorkspaces } from "./schedule.mjs";
 import { writeJunitReport } from "./junitReport.mjs";
-import { resolveChangedRef, selectAffectedWorkspaces } from "./changed.mjs";
+import { selectAffectedWorkspaces } from "./changed.mjs";
+import { getChangedFiles, resolveChangedRef } from "./git.mjs";
 import { watchAndRerun } from "./watch.mjs";
 
 /**
@@ -49,7 +50,8 @@ function selectChanged({ reporter, project, candidates, ref }) {
   const changedRef = resolveChangedRef(project.root, ref);
   reporter.printChangedRef(changedRef);
 
-  const selection = selectAffectedWorkspaces({ project, candidates, ref: changedRef.ref });
+  const changedFiles = getChangedFiles(project.root, changedRef.ref);
+  const selection = selectAffectedWorkspaces({ project, candidates, changedFiles });
   reporter.printChangedSelection({ label: changedRef.label, total: candidates.length, selection });
 
   return selection.affected;
