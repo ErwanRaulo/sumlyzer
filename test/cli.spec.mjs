@@ -588,6 +588,27 @@ describe("sumlyzer run behavior", () => {
     await waitUntil(async () => !(await pgrepMatches(INTERRUPT_MARKER)));
   });
 
+  it("kills a script that ignores SIGTERM on SIGINT", { skip: process.platform === "win32" && "no POSIX signals on Windows" }, async () => {
+    await withTempDir("sumlyzer-stubborn-", async (dir) => {
+      const marker = `sumlyzer-stubborn-${process.pid}-${Date.now()}`;
+      await writeFile(path.join(dir, "package.json"), JSON.stringify({ workspaces: ["ws"] }));
+      await mkdir(path.join(dir, "ws"));
+      await writeFile(path.join(dir, "ws/package.json"), JSON.stringify({ scripts: { test: `node stubborn.mjs ${marker}` } }));
+      await writeFile(path.join(dir, "ws/stubborn.mjs"), `import { writeFileSync } from "node:fs";
+        process.on("SIGTERM", () => {});
+        setTimeout(() => {}, 30_000);
+        writeFileSync("ready", "");`);
+
+      const child = spawn("node", [BIN], { cwd: dir });
+      const exited = new Promise((resolve) => child.on("exit", resolve));
+      await waitUntil(() => access(path.join(dir, "ws/ready")).then(() => true, () => false));
+      child.kill("SIGINT");
+
+      assert.equal(await exited, 130);
+      await waitUntil(async () => !(await pgrepMatches(marker)));
+    });
+  });
+
   it("skips a workspace whose own script sets --test-reporter, instead of colliding with sumlyzer's", async () => {
     const { stdout, code } = await runCli([], OWN_REPORTER_FIXTURE);
 

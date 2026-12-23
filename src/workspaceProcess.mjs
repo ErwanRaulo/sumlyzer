@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { currentPlatform } from "./platform.mjs";
 import { runner } from "./runner.mjs";
@@ -15,9 +16,12 @@ function waitForExit(child) {
   });
 }
 
+const KILL_GRACE_MS = 2000;
+
 export class ChildProcesses {
-  /** @type {Set<import("node:child_process").ChildProcess>} */
-  #running = new Set();
+  /** @type {Map<import("node:child_process").ChildProcess, Promise<number>>} */
+  #running = new Map();
+  #isStopped = false;
   #platform;
 
   /** @param {import("./platform.mjs").Platform} [platform] */
@@ -25,13 +29,22 @@ export class ChildProcesses {
     this.#platform = platform;
   }
 
+  get isStopped() {
+    return this.#isStopped;
+  }
+
   /**
    * @param {string} command
    * @param {{ cwd: string, env: NodeJS.ProcessEnv }} options
    */
   async run(command, { cwd, env }) {
+    if (this.#isStopped) {
+      return { exitCode: 1, stdout: [], stderr: [] }; // A stopped pre script may exit with 0.
+    }
+
     const child = spawn(command, { cwd, env, shell: true, detached: this.#platform.detached });
-    this.#running.add(child);
+    const exited = waitForExit(child);
+    this.#running.set(child, exited);
     /** @type {Buffer[]} */
     const stdout = [];
     /** @type {Buffer[]} */
@@ -41,16 +54,26 @@ export class ChildProcesses {
     child.stderr.on("data", (chunk) => stderr.push(chunk));
 
     try {
-      return { exitCode: await waitForExit(child), stdout, stderr };
+      return { exitCode: await exited, stdout, stderr };
     }
     finally {
       this.#running.delete(child);
     }
   }
 
-  killAll() {
-    for (const child of this.#running) {
-      this.#platform.killTree(child);
+  /** Resolves once every process has exited, killing for good those that ignore SIGTERM. */
+  async stop() {
+    this.#isStopped = true;
+    const allExited = Promise.allSettled(this.#running.values());
+    this.#killAll("SIGTERM");
+    await Promise.race([allExited, delay(KILL_GRACE_MS, undefined, { ref: false })]);
+    this.#killAll("SIGKILL");
+  }
+
+  /** @param {"SIGTERM" | "SIGKILL"} signal */
+  #killAll(signal) {
+    for (const child of this.#running.keys()) {
+      this.#platform.killTree(child, signal);
     }
   }
 }
