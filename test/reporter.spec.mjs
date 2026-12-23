@@ -1,7 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { formatSeconds, githubGroupSyntax, ciGroupTitle, renderFailureRecap, renderSummaryText } from "../src/reporter.mjs";
+import { groupTitle, renderSummaryText } from "../src/githubReporter.mjs";
+import { formatSeconds, renderFailureRecap } from "../src/reporter.mjs";
 
 describe("formatSeconds", () => {
   it("formats milliseconds as seconds with one decimal", () => {
@@ -15,36 +16,21 @@ describe("formatSeconds", () => {
   });
 });
 
-describe("ciGroupSyntax", () => {
-  it("returns GitHub Actions ::group:: syntax when GITHUB_ACTIONS=true", () => {
-    const group = githubGroupSyntax({ GITHUB_ACTIONS: "true" });
-
-    assert.equal(group.start("✓ utils 1.1s"), "::group::✓ utils 1.1s");
-    assert.equal(group.end(), "::endgroup::");
-  });
-
-  it("returns null outside of GitHub Actions, so callers fall back to plain output", () => {
-    assert.equal(githubGroupSyntax({}), null);
-    assert.equal(githubGroupSyntax({ GITHUB_ACTIONS: "false" }), null);
-    assert.equal(githubGroupSyntax({ GITLAB_CI: "true" }), null);
-  });
-});
-
-describe("ciGroupTitle", () => {
+describe("groupTitle", () => {
   it("marks a passing workspace with a checkmark and its test counts", () => {
-    const title = ciGroupTitle("utils", { passed: true, durationMs: 1100, counts: { pass: "9", tests: "9" } });
+    const title = groupTitle("utils", { passed: true, durationMs: 1100, counts: { pass: "9", tests: "9" } });
 
     assert.equal(title, "✓ utils 1.1s (9/9 tests)");
   });
 
   it("marks a failing workspace with a cross, still including its test counts", () => {
-    const title = ciGroupTitle("flags", { passed: false, durationMs: 1300, counts: { pass: "8", tests: "9" } });
+    const title = groupTitle("flags", { passed: false, durationMs: 1300, counts: { pass: "8", tests: "9" } });
 
     assert.equal(title, "✗ flags 1.3s (8/9 tests)");
   });
 
   it("omits the counts label when node:test own counts couldn't be parsed", () => {
-    const title = ciGroupTitle("broken", { passed: false, durationMs: 400, counts: null });
+    const title = groupTitle("broken", { passed: false, durationMs: 400, counts: null });
 
     assert.equal(title, "✗ broken 0.4s");
   });

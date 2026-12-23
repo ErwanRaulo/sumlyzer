@@ -56,7 +56,8 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 | `rerunQueue.mjs` | `--watch` scheduling: one run at a time, edits told apart from generated files |
 | `changed.mjs`, `watch.mjs`, `junitReport.mjs` | `--changed`, `--watch`, `--junit` (`junit.mjs` merges the XML, pure) |
 | `errors.mjs` | The expected errors, printed without a stack trace |
-| `reporter.mjs` | Terminal output, the only module that formats and writes; passed to `main()` by the CLI |
+| `reporter.mjs` | Terminal output, the only module that writes; passed to `main()` by the CLI |
+| `githubReporter.mjs` | Same, with the workspace results in GitHub Actions groups |
 
 ## Conventions
 
