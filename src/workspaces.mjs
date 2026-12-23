@@ -61,6 +61,16 @@ function readJson(file) {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
+/**
+ * npm accepts both `[...]` and `{ "packages": [...] }`.
+ * @param {Record<string, any>} rootPkg
+ * @returns {string[]}
+ */
+function workspaceEntries({ workspaces }) {
+  const entries = Array.isArray(workspaces) ? workspaces : workspaces?.packages;
+  return Array.isArray(entries) ? entries : [];
+}
+
 // npm's interpretation of "workspaces": directory globs, "!" entries excluded.
 /** @param {string[]} entries */
 function splitWorkspacePatterns(entries) {
@@ -89,11 +99,12 @@ async function resolveWorkspacePaths(root) {
     throw new RootPackageJsonError(root, /** @type {NodeJS.ErrnoException} */ (error));
   }
 
-  if (!rootPkg.workspaces || rootPkg.workspaces.length === 0) {
+  const entries = workspaceEntries(rootPkg);
+  if (entries.length === 0) {
     throw new NoWorkspacesError();
   }
 
-  const { patterns, ignore } = splitWorkspacePatterns(rootPkg.workspaces);
+  const { patterns, ignore } = splitWorkspacePatterns(entries);
   /** @type {Set<string>} */
   const resolved = new Set();
 
