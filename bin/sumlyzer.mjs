@@ -5,7 +5,10 @@ import { availableParallelism } from "node:os";
 import { helpText, parseCliArgs } from "../src/cliArgs.mjs";
 import { InterruptedError, SumlyzerError } from "../src/errors.mjs";
 import { main } from "../src/run.mjs";
-import * as reporter from "../src/reporter.mjs";
+import * as githubReporter from "../src/githubReporter.mjs";
+import * as terminalReporter from "../src/reporter.mjs";
+
+const reporter = process.env.GITHUB_ACTIONS === "true" ? githubReporter : terminalReporter;
 
 function readVersion() {
   return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;

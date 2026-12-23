@@ -30,29 +30,13 @@ export function renderFailureRecap(failures) {
     .join("\n\n");
 }
 
-/**
- * @param {import("./runners/nodeTestEvents.mjs").ReportedCounts} counts
- * @returns {string}
- */
-export function renderSummaryText(counts) {
-  return [
-    `ℹ tests ${counts.tests}`,
-    `ℹ pass ${counts.pass}`,
-    `ℹ fail ${counts.fail}`,
-    `ℹ skipped ${counts.skip}`,
-    `ℹ todo ${counts.todo}`,
-    `ℹ cancelled ${counts.cancelled}`,
-    `ℹ duration_ms ${counts.durationMs}`
-  ].join("\n");
-}
-
 /** @param {import("./runners/nodeTestEvents.mjs").ReportedOutput[]} testOutputs */
-export function renderTestOutputs(testOutputs) {
+function renderTestOutputs(testOutputs) {
   return testOutputs.map(({ file, text }) => `ℹ output of ${file}\n${text.trimEnd()}`).join("\n\n");
 }
 
 /** @param {WorkspaceResult} result */
-function failureRecap({ failures, testOutputs }) {
+export function failureRecap({ failures, testOutputs }) {
   return failures.length > 0 ? [renderFailureRecap(failures), renderTestOutputs(testOutputs)].filter(Boolean).join("\n\n") : "";
 }
 
@@ -61,65 +45,11 @@ function failureDetails(result) {
   return failureRecap(result) || result.output;
 }
 
-/** @param {WorkspaceResult} result */
-function ciOutput(result) {
-  if (!result.counts) {
-    return result.output;
-  }
-  return [renderSummaryText(result.counts), failureRecap(result)].filter(Boolean).join("\n\n");
-}
-
-// GitHub Actions: https://docs.github.com/actions/how-tos/write-workflows/choose-what-workflows-do/workflow-commands#grouping-log-lines
-/** @param {NodeJS.ProcessEnv} env */
-export function githubGroupSyntax(env) {
-  if (env.GITHUB_ACTIONS === "true") {
-    return {
-      start: (/** @type {string} */ title) => `::group::${title}`,
-      end: () => "::endgroup::"
-    };
-  }
-  return null;
-}
-
-/**
- * @typedef {object} CiGroupSyntax
- * @property {(title: string) => string} start
- * @property {() => string} end
- */
-
-/**
- * @param {string} name
- * @param {Pick<WorkspaceResult, "passed" | "durationMs" | "counts">} result
- */
-export function ciGroupTitle(name, result) {
-  const seconds = formatSeconds(result.durationMs);
-  const countsLabel = result.counts ? ` (${result.counts.pass}/${result.counts.tests} tests)` : "";
-  const icon = result.passed ? "✓" : "✗";
-  return `${icon} ${name} ${seconds}${countsLabel}`;
-}
-
 /**
  * @param {string} name
  * @param {WorkspaceResult} result
- * @param {CiGroupSyntax} ciGroup
  */
-function printWorkspaceResultCi(name, result, ciGroup) {
-  process.stdout.write(`${ciGroup.start(ciGroupTitle(name, result))}\n`);
-  process.stdout.write(`${ciOutput(result) || "(no output captured)"}\n`);
-  process.stdout.write(`${ciGroup.end()}\n`);
-}
-
-/**
- * @param {string} name
- * @param {WorkspaceResult} result
- * @param {CiGroupSyntax | null} [ciGroup]
- */
-export function printWorkspaceResult(name, result, ciGroup = githubGroupSyntax(process.env)) {
-  if (ciGroup) {
-    printWorkspaceResultCi(name, result, ciGroup);
-    return;
-  }
-
+export function printWorkspaceResult(name, result) {
   if (result.passed) {
     process.stdout.write(green(`✓ ${name}\n`));
     return;
