@@ -1,10 +1,6 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
 import { loadProject, selectRunnable } from "./workspaces.mjs";
 import { runWorkspaces } from "./schedule.mjs";
-import { writeJunitReport } from "./junitReport.mjs";
+import { withJunitDir, writeJunitReport } from "./junitReport.mjs";
 import { selectAffectedWorkspaces } from "./changed.mjs";
 import { getChangedFiles, resolveChangedRef } from "./git.mjs";
 import { watchAndRerun } from "./watch.mjs";
@@ -14,32 +10,23 @@ import { watchAndRerun } from "./watch.mjs";
  * @param {{ config: RunConfig, reporter: Reporter, signal: AbortSignal, workspaces: RunnableWorkspace[] }} params
  */
 async function runOnce({ config, reporter, signal, workspaces }) {
-  const { junitPath } = config;
-  const junitDir = junitPath ? await mkdtemp(path.join(tmpdir(), "sumlyzer-junit-")) : null;
+  const { root, junitPath } = config;
 
-  let completed, skipped;
-  /** @type {import("./junitReport.mjs").JunitReportOutcome | undefined} */
-  let junit;
-  try {
-    ({ completed, skipped } = await runWorkspaces(workspaces, {
+  const { completed, skipped, junit } = await withJunitDir(junitPath, async (junitDir) => {
+    const results = await runWorkspaces(workspaces, {
       config,
       junitDir,
       signal,
       onStart: (workspace) => reporter.printWorkspaceStart(workspace.name),
       onResult: (workspace, result) => reporter.printWorkspaceResult(workspace.name, result)
-    }));
+    });
 
-    if (junitDir && junitPath) {
-      junit = await writeJunitReport(config.root, junitPath, completed);
-      reporter.printJunitReport(junit);
-    }
-  }
-  finally {
-    if (junitDir) {
-      await rm(junitDir, { recursive: true, force: true });
-    }
-  }
+    return { ...results, junit: junitPath ? await writeJunitReport(root, junitPath, results.completed) : null };
+  });
 
+  if (junit) {
+    reporter.printJunitReport(junit);
+  }
   reporter.printSummary(completed, skipped);
   reporter.reportOutcome(completed);
 
