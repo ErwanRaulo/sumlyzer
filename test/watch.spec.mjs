@@ -79,7 +79,41 @@ async function withWatchFixture(fn) {
   }
 }
 
+const countOf = (text, part) => text.split(part).length - 1;
+
+const SLOW_SCRIPT = 'setTimeout(() => console.log("slow script done"), 1500);\n';
+
 describe("sumlyzer --watch", () => {
+  it("re-runs a workspace edited while it was running, once that run is over", async () => {
+    await withWatchFixture(async ({ cwd, getStdout }) => {
+      await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
+
+      await writeFile(path.join(cwd, "workspaces/dependent/run.mjs"), SLOW_SCRIPT);
+      await waitFor(() => /re-running: dependent/.test(getStdout()));
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await writeFile(path.join(cwd, "workspaces/dependent/marker.txt"), "edited during the run");
+
+      await waitFor(() => countOf(getStdout(), "re-running: dependent") === 2);
+      assert.equal(countOf(getStdout(), "1/1 workspaces passed."), 1, getStdout());
+      await waitFor(() => countOf(getStdout(), "1/1 workspaces passed.") === 2);
+    });
+  });
+
+  it("waits for the current run before re-running another workspace", async () => {
+    await withWatchFixture(async ({ cwd, getStdout }) => {
+      await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
+
+      await writeFile(path.join(cwd, "workspaces/dependent/run.mjs"), SLOW_SCRIPT);
+      await waitFor(() => /re-running: dependent/.test(getStdout()));
+      await writeFile(path.join(cwd, "workspaces/base/marker.txt"), "changed");
+
+      await waitFor(() => /re-running: base, dependent/.test(getStdout()));
+      assert.equal(countOf(getStdout(), "1/1 workspaces passed."), 1, getStdout());
+      // Windows can't delete the directory of a script that is still running.
+      await waitFor(() => countOf(getStdout(), "2/2 workspaces passed.") === 2);
+    });
+  });
+
   it("re-runs a workspace and its dependents when the dependency changes", async () => {
     await withWatchFixture(async ({ cwd, getStdout }) => {
       await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
@@ -156,6 +190,7 @@ describe("sumlyzer --watch", () => {
 
       assert.equal(code, 0);
       assert.match(getStdout(), /\[watch\] stopping\./);
+      assert.doesNotMatch(getStdout(), /dependent failed/);
       assert.equal(await isRunning(marker), false);
     });
   });

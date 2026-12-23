@@ -251,6 +251,12 @@ export function printWatchRerun(changed, affected) {
   console.log(dim(`\n[watch] change detected in ${changedNames} → re-running: ${affectedNames}\n`));
 }
 
+/** @param {string[]} files */
+export function printWatchGenerated(files) {
+  const suffix = files.length > 1 ? ` (+${files.length - 1} more)` : "";
+  console.log(dim(`\n[watch] "${files[0]}"${suffix} keeps changing during the runs, ignoring it as generated. If you edited it, save it again.\n`));
+}
+
 export function printWatchStopping() {
   console.log(dim("\n[watch] stopping.\n"));
 }

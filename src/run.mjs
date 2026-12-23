@@ -11,9 +11,10 @@ import { watchAndRerun } from "./watch.mjs";
 
 /**
  * Returns whether the run failed: a workspace failed or the JUnit report couldn't be written.
- * @param {{ config: RunConfig, reporter: Reporter, signal: AbortSignal, workspaces: RunnableWorkspace[], junitPath?: string }} params
+ * @param {{ config: RunConfig, reporter: Reporter, signal: AbortSignal, workspaces: RunnableWorkspace[] }} params
  */
-async function runOnce({ config, reporter, signal, workspaces, junitPath }) {
+async function runOnce({ config, reporter, signal, workspaces }) {
+  const { junitPath } = config;
   const junitDir = junitPath ? await mkdtemp(path.join(tmpdir(), "sumlyzer-junit-")) : null;
 
   let completed, skipped;
@@ -101,20 +102,25 @@ export async function main(config, { reporter, signal = new AbortController().si
     }
   }
 
-  let failed = await runOnce({ config, reporter, signal, workspaces, junitPath });
-
-  if (watch) {
-    await watchAndRerun({
-      project,
-      candidates: workspaces,
-      signal,
-      rerun: async (affected, changed) => {
-        reporter.printWatchRerun(changed, affected);
-        failed = (await runOnce({ config, reporter, signal, workspaces: affected, junitPath: undefined })) || failed;
-      }
-    });
-    reporter.printWatchStopping();
+  if (!watch) {
+    return { failed: await runOnce({ config, reporter, signal, workspaces }) };
   }
+
+  let failed = false;
+  await watchAndRerun({
+    project,
+    candidates: workspaces,
+    signal,
+    firstRun: async () => {
+      failed = await runOnce({ config, reporter, signal, workspaces });
+    },
+    rerun: async (affected, changed) => {
+      reporter.printWatchRerun(changed, affected);
+      failed = (await runOnce({ config, reporter, signal, workspaces: affected })) || failed;
+    },
+    onGenerated: reporter.printWatchGenerated
+  });
+  reporter.printWatchStopping();
 
   return { failed };
 }
