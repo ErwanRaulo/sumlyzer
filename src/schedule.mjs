@@ -86,6 +86,9 @@ export async function runWorkspaces(workspaces, { config, junitDir, signal, onSt
         processes.killAll();
         throw new WorkspaceLaunchError(workspace, scriptName, /** @type {Error} */ (error));
       }
+      if (signal.aborted) {
+        return; // Killed, not failed: nothing to report.
+      }
       results[index] = result;
       onResult(workspace, result);
 

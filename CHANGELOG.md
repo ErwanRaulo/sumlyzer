@@ -19,6 +19,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `--changed` missed the workspace a file was moved out of.
 - An empty `--ref` (an unset CI variable) is now an error, instead of being
   auto-detected.
+- `--watch` lost a change made while its workspace was running; it now re-runs
+  the workspace right after.
+- `--watch` could start a re-run while another was in progress, mixing their
+  outputs and exceeding `--concurrency`.
+- `Ctrl+C` during a `--watch` re-run no longer reports the interrupted
+  workspace as failed.
 
 ## [1.6.0] - 2026-11-27
 
