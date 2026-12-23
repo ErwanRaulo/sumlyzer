@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { helpText, parseCliArgs } from "../src/cliArgs.mjs";
@@ -99,4 +100,16 @@ describe("helpText", () => {
     assert.match(helpText({ scriptName: "check", concurrency: 1 }), /each npm workspace's "check" script, one by one\./);
     assert.match(helpText({ scriptName: "test", concurrency: 3 }), /"test" script, 3 at a time\./);
   });
+
+  for (const file of ["README.md", "docs/index.html"]) {
+    it(`lists the same options as ${file}`, () => {
+      const documented = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+      const options = helpText({ scriptName: "test", concurrency: 1 }).match(/^ {2}(-\w, )?--\w+/gm) ?? [];
+
+      assert.ok(options.length > 0);
+      for (const option of options) {
+        assert.ok(documented.includes(option.trim()), `${option.trim()} is missing from ${file}`);
+      }
+    });
+  }
 });

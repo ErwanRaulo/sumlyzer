@@ -48,12 +48,13 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 | `schedule.mjs` | Worker pool, `--concurrency`, `--ff` |
 | `workspaceProcess.mjs` | `ChildProcesses`: spawns the phases, kills them all at once |
 | `platform.mjs` | What differs on Windows: process groups, killing a tree, `PATH` |
-| `scriptEnv.mjs` | Child environment: npm variables, `PATH`, runner options |
+| `scriptEnv.mjs`, `npmScriptEnv.mjs` | Child environment: `PATH`, runner options, npm variables |
 | `runner.mjs` | The test runner in use (`runners/nodeTest.mjs`), which returns structured results |
 | `runners/nodeTestReporter.mjs` | The `node:test` reporter, runs inside each workspace's process |
 | `runners/nodeTestEvents.mjs` | The protocol between that reporter and sumlyzer |
 | `rerunQueue.mjs` | `--watch` scheduling: one run at a time, edits told apart from generated files |
-| `changed.mjs`, `watch.mjs`, `junitReport.mjs` | `--changed`, `--watch`, `--junit` |
+| `changed.mjs`, `watch.mjs`, `junitReport.mjs` | `--changed`, `--watch`, `--junit` (`junit.mjs` merges the XML, pure) |
+| `errors.mjs` | The expected errors, printed without a stack trace |
 | `reporter.mjs` | Terminal output, the only module that formats and writes; passed to `main()` by the CLI |
 
 ## Conventions
@@ -81,7 +82,7 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 
 1. Fork the repo and create a branch from `main`.
 2. Make your change, with a test if it changes behavior.
-3. Make sure `npm test` passes.
+3. Make sure `npm test`, `npm run typecheck` and `npm run lint` pass.
 4. Add a line under `## [Unreleased]` in [CHANGELOG.md](./CHANGELOG.md) if
    the change is user-facing.
 5. Open a pull request describing the problem it solves.

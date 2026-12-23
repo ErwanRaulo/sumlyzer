@@ -102,7 +102,8 @@ Options:
   --ff                  fail fast: stop at the first failing workspace
   --junit <path>        write an aggregated JUnit XML report to <path>
   -c, --concurrency <n> run up to <n> workspaces at once (default: 1)
-  --changed             only run workspaces with changes (git ref auto-detected, see --ref)
+  --changed             only run changed workspaces and the ones that depend on
+                         them (git ref auto-detected, see --ref)
   --ref <ref>           git ref to diff against for --changed (default: auto-detect)
   -w, --watch           re-run on file change, only for changed workspaces
                          and the ones that depend on them (can't be combined

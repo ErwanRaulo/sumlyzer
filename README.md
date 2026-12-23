@@ -42,14 +42,14 @@ Run from the root of an npm workspaces project.
 | `--script <name>` | `test` | npm script to run per workspace |
 | `--ff` | off | stop at the first failing workspace |
 | `-c, --concurrency <n>` | `1` | run up to `<n>` workspaces at once |
-| `--changed` | off | only run workspaces with changed files |
+| `--changed` | off | only run changed workspaces and the ones that depend on them |
 | `--junit <path>` | off | write an aggregated JUnit XML report |
 | `--ref <ref>` | auto-detect | git ref to diff against for `--changed` |
-| `-w, --watch` | off | re-run on file change (can't be combined with `--junit`) |
+| `-w, --watch` | off | re-run changed workspaces and the ones that depend on them (not with `--junit`) |
 | `-v, --version` | | print the sumlyzer version |
 | `-h, --help` | | print usage |
 
-Exit code is `1` if any workspace fails, `0` otherwise — safe to drop straight into CI.
+Exit code: `0` if every workspace passes, `1` if one fails or on an error, `130`/`143` when interrupted.
 
 ![fail fast example](https://github.com/ErwanRaulo/sumlyzer/blob/main/example.png?raw=true)
 
@@ -65,18 +65,15 @@ Exit code is `1` if any workspace fails, `0` otherwise — safe to drop straight
 
 ## Reference
 
-- **JUnit** (`--junit <path>`): merges every workspace's `node:test` JUnit output into one file, each `<testsuite>` prefixed with its workspace name. A workspace whose script never produces one is left out, with a warning naming it.
-- **GitHub Actions**: on `GITHUB_ACTIONS=true`, each workspace's output is auto-wrapped in a collapsible `::group::` block. No other CI provider has folding support yet.
-- **Concurrency** (`--concurrency <n>`): workspaces finish in whatever order they complete, so output interleaves. With `--ff`, only workspaces that haven't started yet are skipped — in-flight ones run to completion.
-- **Changed workspaces** (`--changed`): maps changed files to the workspace directory containing them, then adds the workspaces that depend on those, transitively, like `--watch`. Ref auto-detection: uncommitted changes → diff against `HEAD`; clean tree with upstream → merge-base with upstream; clean tree with no upstream → `HEAD`.
-- **Watch mode** (`--watch`): runs once, then keeps watching the workspaces directories. Re-runs the workspace that changed, plus every workspace of the same project that depends on it, directly or transitively, through `dependencies`/`devDependencies`. `node_modules`, `.git`, `coverage`, and dotfiles are ignored, as are the files a workspace's script writes during the first run. Stop with `Ctrl+C`. Not compatible with `--junit`.
-- Own `--test-reporter` in a workspace's script is detected ahead of time and that workspace is skipped, to avoid colliding with sumlyzer's own reporter.
+- **`--junit`**: each `<testsuite>` is prefixed with its workspace name. A workspace that produces no report is left out, with a warning.
+- **`--ff`** with `--concurrency`: workspaces already running finish, the others are skipped.
+- **`--changed`**: without `--ref`, compares to `HEAD` if there are uncommitted changes, else to the merge-base with the upstream, else to `HEAD`. In CI, pass `--ref`: a detached checkout has no upstream, so nothing would run.
+- **`--watch`**: ignores `node_modules`, `coverage`, dotfiles, and the files a script writes during the first run. Stop with `Ctrl+C`.
+- **Dependents** (`--changed`, `--watch`) are followed transitively through `dependencies` and `devDependencies`.
+- **GitHub Actions**: each workspace's output is folded in a `::group::` block.
+- A workspace whose script sets its own `--test-reporter` is skipped: it would collide with sumlyzer's.
 
-npm doesn't have native fail-fast on `--workspaces` yet — discussed in
-[npm/rfcs#575](https://github.com/npm/rfcs/issues/575) (open) and
-[npm/rfcs#602](https://github.com/npm/rfcs/issues/602) (closed), see also this
-[Stack Overflow answer](https://stackoverflow.com/questions/71300870/npm-workspace-command-does-not-stop-executing-when-command-fails-for-a-workspace/79989284#79989284).
-Sumlyzer's `--ff` gets you there in the meantime.
+npm has no fail-fast for `--workspaces` yet, see [npm/rfcs#575](https://github.com/npm/rfcs/issues/575).
 
 ## Roadmap
 
