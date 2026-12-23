@@ -1,4 +1,5 @@
-import { readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { buildJunitReport } from "./junit.mjs";
@@ -11,6 +12,26 @@ const DEFAULT_JUNIT_FILENAME = "junit.xml";
  * @property {string[]} missing the workspaces whose own report couldn't be read
  * @property {Error | null} error why the report couldn't be written
  */
+
+/**
+ * Gives `callback` a temporary directory for the reports of the workspaces, or null without `junitPath`.
+ * @template T
+ * @param {string | undefined} junitPath
+ * @param {(junitDir: string | null) => Promise<T>} callback
+ */
+export async function withJunitDir(junitPath, callback) {
+  if (!junitPath) {
+    return callback(null);
+  }
+
+  const junitDir = await mkdtemp(path.join(tmpdir(), "sumlyzer-junit-"));
+  try {
+    return await callback(junitDir);
+  }
+  finally {
+    await rm(junitDir, { recursive: true, force: true });
+  }
+}
 
 /** @param {string} dir */
 async function readReports(dir) {
