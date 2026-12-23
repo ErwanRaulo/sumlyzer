@@ -27,23 +27,24 @@ function partitionResults(results, workspaces) {
 }
 
 /**
- * Settles as soon as the signal aborts, without waiting for the killed scripts to exit.
+ * Rejects with the signal's reason once `onAbort` is done, without waiting for `promise`.
  * @template T
  * @param {Promise<T>} promise
  * @param {AbortSignal} signal
- * @param {() => void} onAbort
+ * @param {() => Promise<void>} onAbort
  */
 async function untilAborted(promise, signal, onAbort) {
-  /** @type {PromiseWithResolvers<never>} */
-  const { promise: aborted, reject } = Promise.withResolvers();
-  const onAbortEvent = () => {
-    onAbort();
-    reject(signal.reason);
-  };
+  /** @type {PromiseWithResolvers<void>} */
+  const { promise: stopped, resolve } = Promise.withResolvers();
+  const onAbortEvent = () => resolve(onAbort());
   signal.addEventListener("abort", onAbortEvent, { once: true });
 
   try {
-    return await Promise.race([promise, aborted]);
+    await Promise.race([promise, stopped]);
+    if (signal.aborted) {
+      await stopped;
+    }
+    signal.throwIfAborted();
   }
   finally {
     signal.removeEventListener("abort", onAbortEvent);
@@ -83,10 +84,10 @@ export async function runWorkspaces(workspaces, { config, junitDir, signal, onSt
       }
       catch (error) {
         stopScheduling = true;
-        processes.killAll();
+        await processes.stop();
         throw new WorkspaceLaunchError(workspace, scriptName, /** @type {Error} */ (error));
       }
-      if (signal.aborted) {
+      if (processes.isStopped) {
         return; // Killed, not failed: nothing to report.
       }
       results[index] = result;
@@ -100,7 +101,7 @@ export async function runWorkspaces(workspaces, { config, junitDir, signal, onSt
 
   const workerCount = Math.max(1, Math.min(concurrency, workspaces.length));
   const workers = Promise.all(Array.from({ length: workerCount }, worker));
-  await untilAborted(workers, signal, () => processes.killAll());
+  await untilAborted(workers, signal, () => processes.stop());
 
   return partitionResults(results, workspaces);
 }

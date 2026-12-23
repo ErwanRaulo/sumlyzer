@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 /**
  * @typedef {object} Platform
  * @property {boolean} detached whether a script gets its own process group
- * @property {(child: import("node:child_process").ChildProcess) => void} killTree
+ * @property {(child: import("node:child_process").ChildProcess, signal: "SIGTERM" | "SIGKILL") => void} killTree
  * @property {(env: NodeJS.ProcessEnv, value: string) => NodeJS.ProcessEnv} withPath
  */
 
@@ -13,12 +13,12 @@ import { spawnSync } from "node:child_process";
 export const posix = {
   detached: true,
 
-  killTree(child) {
+  killTree(child, signal) {
     try {
-      process.kill(-(/** @type {number} */ (child.pid)), "SIGTERM");
+      process.kill(-(/** @type {number} */ (child.pid)), signal);
     }
     catch {
-      child.kill("SIGTERM");
+      child.kill(signal);
     }
   },
 
@@ -33,6 +33,7 @@ const isPathKey = (/** @type {string} */ key) => key.toUpperCase() === "PATH";
 export const windows = {
   detached: false,
 
+  // Always forced: Windows has no signals.
   killTree(child) {
     spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
   },

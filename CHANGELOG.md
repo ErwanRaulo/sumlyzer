@@ -8,6 +8,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A script ignoring `SIGTERM` survived `Ctrl+C`; it is now killed after 2 seconds.
 - `--watch` attributed a change inside a nested workspace to its parent
   workspace, while `--changed` already picked the innermost one.
 - `Ctrl+C` during a `--watch` re-run exited with code 130 without printing
