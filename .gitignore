@@ -2,7 +2,7 @@ node_modules/
 coverage/
 *.log
 
-# Fixture .bin shims that exercise buildWorkspacePath's own node_modules/.bin
+# Fixture .bin shims that exercise scriptEnv.mjs's own node_modules/.bin
 # resolution: real files, not an actual npm install, so they're worth tracking.
 # The .cmd files are the Windows shims npm would generate next to them.
 !test/bin-resolution-fixture/node_modules/
