@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Node.js 22.10 is the minimum: older versions showed no test counts.
+
 ### Fixed
 
 - `--watch` attributed a change inside a nested workspace to its parent
@@ -17,8 +21,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `--changed` ran nothing and passed when the project is in a subdirectory of
   the git repository, or when the changed file has a non-ASCII name.
 - `--changed` missed the workspace a file was moved out of.
-- An empty `--ref` (an unset CI variable) is now an error, instead of being
-  auto-detected.
+- An empty `--ref`, `--junit` or `--script` (an unset CI variable) is now an
+  error, instead of being ignored.
 - `--watch` lost a change made while its workspace was running; it now re-runs
   the workspace right after.
 - `--watch` could start a re-run while another was in progress, mixing their

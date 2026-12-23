@@ -60,14 +60,17 @@ export function parseCliArgs(argv, { cwd, maxConcurrency }) {
     return { command: "version" };
   }
 
+  // Typically an unset variable in CI, which would silently change what runs.
+  for (const name of /** @type {const} */ (["script", "junit", "ref"])) {
+    if (options[name] === "") {
+      throw new UsageError(`--${name} can't be empty`);
+    }
+  }
+
   const { concurrency, notice } = parseConcurrency(options.concurrency, maxConcurrency);
 
   if (options.ref !== undefined && !options.changed) {
     throw new UsageError("--ref only applies with --changed");
-  }
-  // Typically an unset variable in CI: auto-detecting could run nothing and pass.
-  if (options.ref === "") {
-    throw new UsageError("--ref can't be empty");
   }
   if (options.watch && options.junit) {
     throw new UsageError("--watch and --junit can't be combined");

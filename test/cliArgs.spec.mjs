@@ -78,10 +78,11 @@ describe("parseCliArgs", () => {
     assertUsageError(["--ref", "HEAD"], /--ref only applies with --changed/);
   });
 
-  it("rejects an empty --ref", () => {
-    assertUsageError(["--changed", "--ref", ""], /--ref can't be empty/);
-    assertUsageError(["--ref", ""], /--ref only applies with --changed/);
-  });
+  for (const name of ["script", "junit", "ref"]) {
+    it(`rejects an empty --${name}`, () => {
+      assertUsageError(["--changed", `--${name}`, ""], new RegExp(`--${name} can't be empty`));
+    });
+  }
 
   it("rejects --watch with --junit", () => {
     assertUsageError(["-w", "--junit", "out.xml"], /--watch and --junit can't be combined/);
