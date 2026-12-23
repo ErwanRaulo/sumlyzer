@@ -243,6 +243,29 @@ describe("sumlyzer CLI behaviors", () => {
     );
   });
 
+  it("accepts the object form of \"workspaces\", like npm", async () => {
+    await withTempDir("sumlyzer-object-workspaces-", async (dir) => {
+      await cp(GLOB_WORKSPACES_FIXTURE, dir, { recursive: true });
+      await writeFile(path.join(dir, "package.json"), JSON.stringify({ workspaces: { packages: ["workspaces/pass-*"] } }));
+
+      const { stdout, code } = await runCli([], dir);
+
+      assert.equal(code, 0);
+      assert.match(stdout, /2\/2 workspaces passed\./);
+    });
+  });
+
+  it("prints a friendly message when the object form of \"workspaces\" lists no packages", async () => {
+    await withTempDir("sumlyzer-object-workspaces-", async (dir) => {
+      await writeFile(path.join(dir, "package.json"), JSON.stringify({ workspaces: {} }));
+
+      const { stdout, code } = await runCli([], dir);
+
+      assert.equal(code, 1);
+      assert.match(stdout, /does not have any workspaces/);
+    });
+  });
+
   it("prints a friendly message instead of a stack trace for a stray positional argument", async () => {
     await assert.rejects(
       execFileAsync("node", [BIN, "foo"], { cwd: PROJECT_WITH_WORKSPACES }),

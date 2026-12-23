@@ -25,6 +25,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   outputs and exceeding `--concurrency`.
 - `Ctrl+C` during a `--watch` re-run no longer reports the interrupted
   workspace as failed.
+- `"workspaces": { "packages": [...] }` crashed sumlyzer with a stack trace,
+  although npm accepts it.
 
 ## [1.6.0] - 2026-11-27
 
