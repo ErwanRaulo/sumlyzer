@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 
-import { GitDiffError } from "./errors.mjs";
+import { GitDiffError, NoDefaultRefError } from "./errors.mjs";
 
 /**
  * @param {string} root
@@ -64,7 +64,7 @@ export function resolveDefaultRef(root) {
 
   const upstream = tryGit(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
   if (!upstream) {
-    return { ref: "HEAD", label: "HEAD", reason: "no upstream configured" };
+    throw new NoDefaultRefError();
   }
 
   const mergeBase = tryGit(root, ["merge-base", upstream, "HEAD"]);

@@ -9,6 +9,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Node.js 22.10 is the minimum: older versions showed no test counts.
+- `--changed` without `--ref` fails when there is nothing to compare against (no
+  uncommitted changes and no upstream, like in a CI checkout), instead of
+  passing without running anything.
 
 ### Fixed
 
