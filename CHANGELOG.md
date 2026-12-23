@@ -8,6 +8,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The summary lists the workspaces skipped for their own `--test-reporter`.
 - Node.js 22.10 is the minimum: older versions showed no test counts.
 
 ### Fixed

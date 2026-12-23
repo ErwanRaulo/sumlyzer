@@ -7,9 +7,9 @@ import { watchAndRerun } from "./watch.mjs";
 
 /**
  * Returns whether the run failed: a workspace failed or the JUnit report couldn't be written.
- * @param {{ config: RunConfig, reporter: Reporter, signal: AbortSignal, workspaces: RunnableWorkspace[] }} params
+ * @param {{ config: RunConfig, reporter: Reporter, signal: AbortSignal, workspaces: RunnableWorkspace[], ownReporterConflicts?: RunnableWorkspace[] }} params
  */
-async function runOnce({ config, reporter, signal, workspaces }) {
+async function runOnce({ config, reporter, signal, workspaces, ownReporterConflicts = [] }) {
   const { root, junitPath } = config;
 
   const { completed, skipped, junit } = await withJunitDir(junitPath, async (junitDir) => {
@@ -27,7 +27,7 @@ async function runOnce({ config, reporter, signal, workspaces }) {
   if (junit) {
     reporter.printJunitReport(junit);
   }
-  reporter.printSummary(completed, skipped);
+  reporter.printSummary(completed, skipped, ownReporterConflicts);
   reporter.reportOutcome(completed);
 
   return completed.some((result) => !result.passed) || Boolean(junit?.error);
@@ -90,7 +90,7 @@ export async function main(config, { reporter, signal = new AbortController().si
   }
 
   if (!watch) {
-    return { failed: await runOnce({ config, reporter, signal, workspaces }) };
+    return { failed: await runOnce({ config, reporter, signal, workspaces, ownReporterConflicts }) };
   }
 
   let failed = false;
@@ -99,7 +99,7 @@ export async function main(config, { reporter, signal = new AbortController().si
     candidates: workspaces,
     signal,
     firstRun: async () => {
-      failed = await runOnce({ config, reporter, signal, workspaces });
+      failed = await runOnce({ config, reporter, signal, workspaces, ownReporterConflicts });
     },
     rerun: async (affected, changed) => {
       reporter.printWatchRerun(changed, affected);
