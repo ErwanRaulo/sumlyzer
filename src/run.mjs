@@ -81,7 +81,7 @@ export async function main(config, { reporter, signal = new AbortController().si
   let workspaces = runnable;
   if (changed) {
     workspaces = selectChanged({ reporter, project, candidates: workspaces, ref });
-    if (workspaces.length === 0) {
+    if (workspaces.length === 0 && !watch) {
       if (junitPath) {
         reporter.printNoJunitWritten(junitPath);
       }
@@ -93,10 +93,15 @@ export async function main(config, { reporter, signal = new AbortController().si
     return { failed: await runOnce({ config, reporter, signal, workspaces, ownReporterConflicts }) };
   }
 
+  if (workspaces.length === 0) {
+    reporter.printWatchWaiting();
+  }
+
   let failed = false;
   await watchAndRerun({
     project,
-    candidates: workspaces,
+    candidates: runnable,
+    initial: workspaces,
     signal,
     firstRun: async () => {
       failed = await runOnce({ config, reporter, signal, workspaces, ownReporterConflicts });

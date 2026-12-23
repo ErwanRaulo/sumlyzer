@@ -34,6 +34,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the workspace right after.
 - `--watch` could start a re-run while another was in progress, mixing their
   outputs and exceeding `--concurrency`.
+- `--changed --watch` only watched the workspaces changed at startup, and exited
+  when there were none; it now watches them all.
 - `Ctrl+C` during a `--watch` re-run no longer reports the interrupted
   workspace as failed.
 - `"workspaces": { "packages": [...] }` crashed sumlyzer with a stack trace,

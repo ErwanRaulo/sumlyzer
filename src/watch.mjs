@@ -40,20 +40,21 @@ function watchFiles(root, wsPaths, onChange) {
  * @param {object} params
  * @param {import("./workspaces.mjs").Project} params.project
  * @param {T[]} params.candidates
+ * @param {T[]} params.initial the ones `firstRun()` runs, not called when there are none
  * @param {() => Promise<void>} params.firstRun
  * @param {(affected: T[], changed: import("./workspaces.mjs").Workspace[]) => Promise<void>} params.rerun
  * @param {(files: string[]) => void} params.onGenerated called with the files that stop re-running their workspace
  * @param {AbortSignal} params.signal
  */
-export async function watchAndRerun({ project, candidates, firstRun, rerun, onGenerated, signal }) {
+export async function watchAndRerun({ project, candidates, initial, firstRun, rerun, onGenerated, signal }) {
   const candidatePaths = new Set(candidates.map((workspace) => workspace.path));
   const queue = new RerunQueue({ signal });
   const watcher = watchFiles(project.root, project.workspaces.map((workspace) => workspace.path), (wsPath, file, modifiedAt) => queue.add(wsPath, file, modifiedAt));
 
   try {
     await queue.process({
-      wsPaths: candidatePaths,
-      firstRun,
+      wsPaths: initial.map((workspace) => workspace.path),
+      firstRun: initial.length > 0 ? firstRun : async () => {},
       selectAffected: (changedPaths) => new Set([...expandWithDependents(changedPaths, project.dependents)].filter((wsPath) => candidatePaths.has(wsPath))),
       rerun: (changedPaths, affectedPaths) => rerun(
         candidates.filter((workspace) => affectedPaths.has(workspace.path)),
