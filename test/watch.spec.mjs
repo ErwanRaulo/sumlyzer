@@ -7,16 +7,18 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
+import { commitAll, git } from "./gitTestHelpers.mjs";
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = path.join(ROOT, "bin", "sumlyzer.mjs");
 const FIXTURE = path.join(ROOT, "test", "watch-fixture");
 
-function spawnWatch(cwd) {
+function spawnWatch(cwd, args) {
   const env = { ...process.env };
   delete env.GITHUB_ACTIONS;
   delete env.FORCE_COLOR;
 
-  const child = spawn("node", [BIN, "--watch"], { cwd, env });
+  const child = spawn("node", [BIN, "--watch", ...args], { cwd, env });
   let stdout = "";
   child.stdout.on("data", (chunk) => {
     stdout += chunk;
@@ -54,10 +56,11 @@ function waitFor(predicate, timeoutMs = 10000) {
   });
 }
 
-async function withWatchFixture(fn) {
+async function withWatchFixture(fn, { args = [], prepare = async () => {} } = {}) {
   const cwd = await mkdtemp(path.join(tmpdir(), "sumlyzer-watch-"));
   await cp(FIXTURE, cwd, { recursive: true });
-  const { child, getStdout } = spawnWatch(cwd);
+  await prepare(cwd);
+  const { child, getStdout } = spawnWatch(cwd, args);
 
   let exited = false;
   const exitPromise = new Promise((resolve) => {
@@ -77,6 +80,11 @@ async function withWatchFixture(fn) {
     }
     await rm(cwd, { recursive: true, force: true });
   }
+}
+
+async function commitFixture(cwd) {
+  await git(["init", "-q"], cwd);
+  await commitAll(cwd, "baseline");
 }
 
 const countOf = (text, part) => text.split(part).length - 1;
@@ -154,6 +162,35 @@ describe("sumlyzer --watch", () => {
       assert.ok(watchLines.some((line) => /re-running: dependent$/.test(line)));
       assert.ok(watchLines.every((line) => !line.includes("re-running: base")));
     });
+  });
+
+  it("with --changed, also re-runs the workspaces that weren't changed at startup", async () => {
+    await withWatchFixture(async ({ cwd, getStdout }) => {
+      await waitFor(() => /1\/1 workspaces passed\./.test(getStdout()));
+      assert.doesNotMatch(getStdout(), /running base/);
+
+      await writeFile(path.join(cwd, "workspaces/base/run.mjs"), "");
+
+      await waitFor(() => /\[watch\] change detected in base .*re-running: base, dependent/.test(getStdout()));
+      await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
+    }, {
+      args: ["--changed"],
+      prepare: async (cwd) => {
+        await commitFixture(cwd);
+        await writeFile(path.join(cwd, "workspaces/dependent/marker.txt"), "changed");
+      }
+    });
+  });
+
+  it("with --changed, waits for a change when there is none at startup", async () => {
+    await withWatchFixture(async ({ cwd, getStdout }) => {
+      await waitFor(() => /\[watch\] nothing to run yet, waiting for a change\./.test(getStdout()));
+
+      await writeFile(path.join(cwd, "workspaces/dependent/marker.txt"), "changed");
+
+      await waitFor(() => /re-running: dependent/.test(getStdout()));
+      await waitFor(() => /1\/1 workspaces passed\./.test(getStdout()));
+    }, { args: ["--changed", "--ref", "HEAD"], prepare: commitFixture });
   });
 
   it("stops cleanly on SIGINT", { skip: process.platform === "win32" && "no POSIX signals on Windows" }, async () => {

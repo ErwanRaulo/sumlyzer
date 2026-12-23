@@ -181,6 +181,10 @@ export function printJunitReport({ destination, missing, error }) {
   }
 }
 
+export function printWatchWaiting() {
+  console.log(dim("\n[watch] nothing to run yet, waiting for a change.\n"));
+}
+
 /**
  * @param {Workspace[]} changed
  * @param {Workspace[]} affected
