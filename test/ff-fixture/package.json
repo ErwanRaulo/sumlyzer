@@ -1,0 +1,5 @@
+{
+  "name": "ff-fixture",
+  "private": true,
+  "workspaces": ["workspaces/*"]
+}

@@ -35,6 +35,7 @@ const LIFECYCLE_HOOKS_FIXTURE = path.join(TEST_PATH, "lifecycle-hooks-fixture");
 const BIN_RESOLUTION_FIXTURE = path.join(TEST_PATH, "bin-resolution-fixture");
 const COUNT_POLLUTION_FIXTURE = path.join(TEST_PATH, "count-pollution-fixture");
 const NPM_ENV_FIXTURE = path.join(TEST_PATH, "npm-env-fixture");
+const FF_FIXTURE = path.join(TEST_PATH, "ff-fixture");
 const SPACES_FIXTURE = path.join(TEST_PATH, "spaces-fixture");
 
 async function pgrepMatches(pattern) {
@@ -404,6 +405,45 @@ describe("sumlyzer run behavior", () => {
     const skippedCount = skippedMatch ? Number(skippedMatch[1]) : 0;
 
     assert.equal(ranCount + skippedCount, 3);
+  });
+
+  it("--ff stops at the first failing test, along with the workspaces already running", async () => {
+    const slowTestMs = 30_000;
+    const start = Date.now();
+    const { stdout, code } = await runCli(["--ff", "--concurrency", "2"], FF_FIXTURE, { SLOW_TEST_MS: String(slowTestMs) });
+
+    assert.equal(code, 1);
+    assert.ok(Date.now() - start < slowTestMs);
+
+    assert.match(stdout, /running slow-ws/);
+    assert.match(stdout, /✖ first failure .*\nError: boom/);
+    assert.match(stdout, /printed before failing/);
+    assert.doesNotMatch(stdout, /second failure/);
+    assert.match(stdout, /1 workspace\(s\) skipped \(--ff\): slow-ws/);
+    assert.match(stdout, /1\/1 workspace\(s\) failed:/);
+  });
+
+  it("--ff with --junit lets the running workspaces finish, for a complete report", async () => {
+    await withTempDir("sumlyzer-ff-junit-", async (outDir) => {
+      const outFile = path.join(outDir, "report.xml");
+      const { stdout, code } = await runCli(["--ff", "-c", "2", "--junit", outFile], FF_FIXTURE, { SLOW_TEST_MS: "10" });
+
+      assert.equal(code, 1);
+      assert.match(stdout, /✓ slow-ws/);
+
+      const report = await readFile(outFile, "utf8");
+      assertWellFormedXml(report);
+      assert.match(report, /first failure/);
+      assert.match(report, /second failure/);
+    });
+  });
+
+  it("on GitHub Actions, shows the failure rather than raw events for a workspace stopped by --ff", async () => {
+    const { stdout } = await runCli(["--ff"], FF_FIXTURE, { GITHUB_ACTIONS: "true", SLOW_TEST_MS: "30000" });
+
+    assert.match(stdout, /::group::✗ fail-ws/);
+    assert.match(stdout, /✖ first failure/);
+    assert.doesNotMatch(stdout, /"type":"test:/);
   });
 
   it("on GitHub Actions, folds each workspace's full output behind group/endgroup instead of the plain format", async () => {

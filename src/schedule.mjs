@@ -7,7 +7,7 @@ import { ChildProcesses, runWorkspace } from "./workspaceProcess.mjs";
 /** @typedef {import("./workspaceProcess.mjs").WorkspaceResult} WorkspaceResult */
 
 /**
- * A slot left undefined never started (--ff stopped scheduling first): skipped.
+ * A slot left undefined never started, or was killed (--ff stopped the run first): skipped.
  * @param {(WorkspaceResult | undefined)[]} results
  * @param {RunnableWorkspace[]} workspaces
  */
@@ -67,6 +67,8 @@ export async function runWorkspaces(workspaces, { config, junitDir, signal, onSt
   /** @type {(WorkspaceResult | undefined)[]} */
   const results = new Array(workspaces.length);
   const processes = new ChildProcesses();
+  // node:test only writes a workspace's JUnit report once it's done: killing it would lose the failure.
+  const killOnFailure = ff && !junitDir;
   let stopScheduling = false;
   let nextIndex = 0;
 
@@ -80,7 +82,7 @@ export async function runWorkspaces(workspaces, { config, junitDir, signal, onSt
 
       let result;
       try {
-        result = await runWorkspace({ root, workspace, junitDir: workspaceJunitDir, processes });
+        result = await runWorkspace({ root, workspace, junitDir: workspaceJunitDir, failFast: killOnFailure, processes });
       }
       catch (error) {
         stopScheduling = true;
@@ -95,6 +97,9 @@ export async function runWorkspaces(workspaces, { config, junitDir, signal, onSt
 
       if (!result.passed && ff) {
         stopScheduling = true;
+        if (killOnFailure) {
+          await processes.stop();
+        }
       }
     }
   }

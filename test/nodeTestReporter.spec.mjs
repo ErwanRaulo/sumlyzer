@@ -1,7 +1,8 @@
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 
+import { FAIL_FAST_ENV } from "../src/runners/nodeTestEvents.mjs";
 import nodeTestReporter from "../src/runners/nodeTestReporter.mjs";
 
 async function* fakeSource(events) {
@@ -108,6 +109,43 @@ describe("nodeTestReporter (the node:test custom reporter itself)", () => {
     ]);
 
     assert.deepEqual(lines.filter((line) => line.type === "test:output"), [{ type: "test:output", file: "ko.mjs", text: "one\ntwo\n" }]);
+  });
+
+  describe("with --ff", () => {
+    before(() => { process.env[FAIL_FAST_ENV] = "1"; });
+    after(() => { delete process.env[FAIL_FAST_ENV]; });
+
+    it("reports a failure as soon as the test completes, then gives up", async () => {
+      const failure = { name: "ko", file: path.resolve("ko.mjs"), details: { passed: false, duration_ms: 1, error: new Error("x") } };
+      const lines = await collectLines([
+        { type: "test:stdout", data: { file: "ko.mjs", message: "hello\n" } },
+        { type: "test:complete", data: { name: "ok", details: { passed: true } } },
+        { type: "test:complete", data: failure },
+        { type: "test:fail", data: failure }
+      ]);
+
+      assert.deepEqual(lines.map((line) => line.type), ["test:fail", "test:output", "test:bail"]);
+      assert.equal(lines[0].name, "ko");
+    });
+
+    it("waits for what a crashing file printed", async () => {
+      const crash = { name: "ko.mjs", file: path.resolve("ko.mjs"), details: { passed: false, error: new Error("test failed") } };
+      const lines = await collectLines([
+        { type: "test:complete", data: crash },
+        { type: "test:stderr", data: { file: "ko.mjs", message: "SyntaxError\n" } },
+        { type: "test:fail", data: crash }
+      ]);
+
+      assert.equal(lines.find((line) => line.type === "test:output").text, "SyntaxError\n");
+    });
+
+    it("goes on after a failing todo test", async () => {
+      const lines = await collectLines([
+        { type: "test:complete", data: { name: "todo", todo: true, details: { passed: false, error: new Error("x") } } }
+      ]);
+
+      assert.deepEqual(lines, []);
+    });
   });
 
   it("ignores event types we don't care about", async () => {

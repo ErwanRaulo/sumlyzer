@@ -102,7 +102,8 @@ failure detail. Ends with an aggregated pass/fail summary table.
 
 Options:
   --script <name>       npm script to run per workspace (default: "test")
-  --ff                  fail fast: stop at the first failing workspace
+  --ff                  fail fast: stop everything at the first failing test
+                         (with --junit, running workspaces finish)
   --junit <path>        write an aggregated JUnit XML report to <path>
   -c, --concurrency <n> run up to <n> workspaces at once (default: 1)
   --changed             only run changed workspaces and the ones that depend on

@@ -8,6 +8,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `--ff` stops at the first failing test, and stops the workspaces already
+  running, instead of waiting for them to finish (except with `--junit`).
 - The summary lists the workspaces skipped for their own `--test-reporter`.
 - Node.js 22.10 is the minimum: older versions showed no test counts.
 - `--changed` without `--ref` fails when there is nothing to compare against (no
