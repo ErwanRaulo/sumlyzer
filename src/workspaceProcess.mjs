@@ -59,14 +59,14 @@ export class ChildProcesses {
  * Phases stop at the first failure, like npm run.
  * @param {Parameters<typeof runWorkspace>[0]} params
  */
-async function runPhases({ root, workspace, junitDestPath, processes }) {
+async function runPhases({ root, workspace, junitDir, processes }) {
   const cwd = workspace.dir;
   const stdout = [];
   const stderr = [];
   let exitCode = 0;
 
   for (const phase of workspace.phases) {
-    const result = await processes.run(phase.command, { cwd, env: scriptEnv({ root, workspace, phase, junitDestPath }) });
+    const result = await processes.run(phase.command, { cwd, env: scriptEnv({ root, workspace, phase, junitDir }) });
     exitCode = result.exitCode;
     stdout.push(...result.stdout);
     stderr.push(...result.stderr);
@@ -89,26 +89,27 @@ async function runPhases({ root, workspace, junitDestPath, processes }) {
  * @property {number} exitCode
  * @property {boolean} passed
  * @property {number} durationMs
- * @property {string} [junitDestPath]
+ * @property {string} [junitDir]
  * @property {import("./runners/nodeTestEvents.mjs").ReportedCounts | null} counts null when the runner's events were not found
  * @property {import("./runners/nodeTestEvents.mjs").ReportedFailure[]} failures
+ * @property {import("./runners/nodeTestEvents.mjs").ReportedOutput[]} testOutputs
  * @property {string} output the captured output, for workspaces the runner can't parse
  */
 
 /**
- * @param {{ root: string, workspace: import("./workspaces.mjs").RunnableWorkspace, junitDestPath?: string, processes: ChildProcesses }} params
+ * @param {{ root: string, workspace: import("./workspaces.mjs").RunnableWorkspace, junitDir?: string, processes: ChildProcesses }} params
  * @returns {Promise<WorkspaceResult>}
  */
-export async function runWorkspace({ root, workspace, junitDestPath, processes }) {
+export async function runWorkspace({ root, workspace, junitDir, processes }) {
   const start = Date.now();
-  const captured = await runPhases({ root, workspace, junitDestPath, processes });
+  const captured = await runPhases({ root, workspace, junitDir, processes });
 
   return {
     workspace,
     exitCode: captured.exitCode,
     passed: captured.exitCode === 0,
     durationMs: Date.now() - start,
-    junitDestPath,
+    junitDir,
     ...runner.parseResult(captured)
   };
 }

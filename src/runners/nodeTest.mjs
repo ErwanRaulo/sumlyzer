@@ -1,7 +1,8 @@
-import { parseReporterEvents } from "./nodeTestEvents.mjs";
+import { JUNIT_DIR_ENV, parseReporterEvents } from "./nodeTestEvents.mjs";
 
 // URL, not path: Windows' ESM loader rejects "D:\..." specifiers.
 const TEST_EVENT_REPORTER_URL = new URL("./nodeTestReporter.mjs", import.meta.url).href;
+const JUNIT_REPORTER_URL = new URL("./nodeTestJunitReporter.mjs", import.meta.url).href;
 
 const OWN_TEST_REPORTER_FLAG = /--test-reporter(?!-destination)\b/;
 
@@ -10,25 +11,19 @@ export function hasOwnReporter(scriptCommand) {
   return OWN_TEST_REPORTER_FLAG.test(scriptCommand);
 }
 
-// node unescapes "\\" inside quoted NODE_OPTIONS values.
-/** @param {string} value */
-function quoteNodeOption(value) {
-  return `"${value.replace(/[\\"]/g, "\\$&")}"`;
-}
-
 /**
  * @param {NodeJS.ProcessEnv} env
- * @param {string} [junitDestPath]
+ * @param {string} [junitDir]
  */
-export function prepareEnv(env, junitDestPath) {
+export function prepareEnv(env, junitDir) {
   const existing = env.NODE_OPTIONS ? `${env.NODE_OPTIONS} ` : "";
-  const testReporterFlags = `--test-reporter=${quoteNodeOption(TEST_EVENT_REPORTER_URL)} --test-reporter-destination=stdout`;
-  const junitFlags = junitDestPath ? ` --test-reporter=junit --test-reporter-destination=${quoteNodeOption(junitDestPath)}` : "";
-  
+  const reporterUrls = junitDir ? [TEST_EVENT_REPORTER_URL, JUNIT_REPORTER_URL] : [TEST_EVENT_REPORTER_URL];
+  const reporterFlags = reporterUrls.map((url) => `--test-reporter="${url}" --test-reporter-destination=stdout`).join(" ");
+
   // Drop NODE_TEST_CONTEXT: if sumlyzer itself is invoked from inside a node:test run, this var would otherwise leak.
   const rest = { ...env };
   delete rest.NODE_TEST_CONTEXT;
-  return { ...rest, NODE_OPTIONS: `${existing}${testReporterFlags}${junitFlags}` };
+  return { ...rest, ...(junitDir && { [JUNIT_DIR_ENV]: junitDir }), NODE_OPTIONS: `${existing}${reporterFlags}` };
 }
 
 /** @param {string} output */

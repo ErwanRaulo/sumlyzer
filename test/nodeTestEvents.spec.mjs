@@ -20,6 +20,14 @@ describe("parseReporterEvents", () => {
     assert.deepEqual(failures.map((failure) => failure.name), ["some assertion", "another assertion"]);
   });
 
+  it("adds up the counts of a script running node --test several times", () => {
+    const summary = { type: "test:summary", counts: { tests: 3, pass: 1, fail: 1, skip: 1, todo: 0, cancelled: 0 }, durationMs: 10 };
+
+    const { counts } = parseReporterEvents(jsonLine(summary) + jsonLine(summary));
+
+    assert.deepEqual(counts, { tests: 6, pass: 2, fail: 2, skip: 2, todo: 0, cancelled: 0, durationMs: 20 });
+  });
+
   it("returns null counts when no summary event is present (workspace didn't run node:test)", () => {
     const { counts, failures } = parseReporterEvents("custom reporter output, no parseable counts here\n");
 

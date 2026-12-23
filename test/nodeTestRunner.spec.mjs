@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -11,6 +11,7 @@ import { withTempDir } from "./gitTestHelpers.mjs";
 const execFileAsync = promisify(execFile);
 
 const REPORTER_URL = new URL("../src/runners/nodeTestReporter.mjs", import.meta.url).href;
+const JUNIT_REPORTER_URL = new URL("../src/runners/nodeTestJunitReporter.mjs", import.meta.url).href;
 const TEST_REPORTER_FLAGS = `--test-reporter="${REPORTER_URL}" --test-reporter-destination=stdout`;
 
 describe("prepareEnv", () => {
@@ -27,45 +28,23 @@ describe("prepareEnv", () => {
     assert.equal(env.NODE_OPTIONS, `--max-old-space-size=4096 ${TEST_REPORTER_FLAGS}`);
   });
 
-  it("also registers a junit reporter when a destination path is given", () => {
-    const env = prepareEnv({}, "/tmp/report.xml");
+  it("also registers the junit reporter, with its directory, when one is given", () => {
+    const env = prepareEnv({}, "/tmp/my project/junit");
 
-    assert.equal(
-      env.NODE_OPTIONS,
-      `${TEST_REPORTER_FLAGS} --test-reporter=junit --test-reporter-destination="/tmp/report.xml"`
-    );
+    assert.equal(env.NODE_OPTIONS, `${TEST_REPORTER_FLAGS} --test-reporter="${JUNIT_REPORTER_URL}" --test-reporter-destination=stdout`);
+    assert.equal(env.SUMLYZER_JUNIT_DIR, "/tmp/my project/junit");
   });
 
-  it("quotes a junit destination path containing spaces so NODE_OPTIONS doesn't split it", () => {
-    const env = prepareEnv({}, "/tmp/my project/report.xml");
-
-    assert.equal(
-      env.NODE_OPTIONS,
-      `${TEST_REPORTER_FLAGS} --test-reporter=junit --test-reporter-destination="/tmp/my project/report.xml"`
-    );
-  });
-
-  it("escapes backslashes and quotes in the junit path", () => {
-    const env = prepareEnv({}, String.raw`C:\Temp\say "hi"\report.xml`);
-
-    assert.ok(
-      env.NODE_OPTIONS.endsWith(String.raw` --test-reporter-destination="C:\\Temp\\say \"hi\"\\report.xml"`),
-      env.NODE_OPTIONS
-    );
-  });
-
-  it("writes the junit report to the exact path, backslashes included", async () => {
-    await withTempDir("sumlyzer-node-options-", async (dir) => {
-      // Nested directories on Windows, one directory name on POSIX.
-      const junitDir = path.join(dir, String.raw`out\with\backslashes`);
-      await mkdir(junitDir, { recursive: true });
+  it("writes one junit report per process, whatever the characters in the directory", async () => {
+    await withTempDir("sumlyzer-junit-", async (dir) => {
+      const junitDir = path.join(dir, String.raw`out\with\backslashes and spaces`);
       await writeFile(path.join(dir, "ok.spec.mjs"), "import { test } from 'node:test'; test('ok', () => {});");
-      const junitPath = path.join(junitDir, "report.xml");
 
-      const env = prepareEnv({ ...process.env }, junitPath);
+      const env = prepareEnv({ ...process.env }, junitDir);
+      await execFileAsync(process.execPath, ["--test", "ok.spec.mjs"], { cwd: dir, env });
       await execFileAsync(process.execPath, ["--test", "ok.spec.mjs"], { cwd: dir, env });
 
-      await assert.doesNotReject(access(junitPath));
+      assert.equal((await readdir(junitDir)).length, 2);
     });
   });
 

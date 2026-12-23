@@ -27,6 +27,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   workspace as failed.
 - `"workspaces": { "packages": [...] }` crashed sumlyzer with a stack trace,
   although npm accepts it.
+- A script running `node --test` several times only reported the counts and the
+  JUnit results of the last one.
+- What the tests of a failing file print is shown, after its failures.
+- A failing `todo` test, which doesn't fail the run, was listed as a failure.
+- A failure inside `describe()` was listed again for each enclosing suite.
+- `node <file>` scripts, without `--test`, showed no counts, and a test writing
+  to stdout without a final newline broke their results.
 
 ## [1.6.0] - 2026-11-27
 

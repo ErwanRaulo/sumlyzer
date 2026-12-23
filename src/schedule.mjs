@@ -75,11 +75,11 @@ export async function runWorkspaces(workspaces, { config, junitDir, signal, onSt
       const workspace = workspaces[index];
       onStart(workspace);
 
-      const junitDestPath = junitDir ? path.join(junitDir, `${index}.xml`) : undefined;
+      const workspaceJunitDir = junitDir ? path.join(junitDir, String(index)) : undefined;
 
       let result;
       try {
-        result = await runWorkspace({ root, workspace, junitDestPath, processes });
+        result = await runWorkspace({ root, workspace, junitDir: workspaceJunitDir, processes });
       }
       catch (error) {
         stopScheduling = true;

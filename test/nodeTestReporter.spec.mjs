@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 
 import nodeTestReporter from "../src/runners/nodeTestReporter.mjs";
 
@@ -74,6 +75,39 @@ describe("nodeTestReporter (the node:test custom reporter itself)", () => {
       counts: { tests: 4, pass: 2, fail: 2, skip: 0, todo: 0, cancelled: 0 },
       durationMs: 88
     }]);
+  });
+
+  it("falls back to the file's own summary with `node <file>`, which has no aggregate", async () => {
+    const lines = await collectLines([
+      { type: "test:summary", data: { file: "/repo/a.mjs", success: true, counts: { tests: 1, passed: 1, failed: 0, skipped: 0, todo: 0, cancelled: 0 }, duration_ms: 1 } }
+    ]);
+
+    assert.equal(lines[0].counts.tests, 1);
+  });
+
+  it("skips the failures of todo tests and the ones suites repeat", async () => {
+    const lines = await collectLines([
+      { type: "test:fail", data: { name: "todo", todo: true, details: { error: new Error("x") } } },
+      { type: "test:fail", data: { name: "todo with a reason", todo: "later", details: { error: new Error("x") } } },
+      { type: "test:fail", data: { name: "suite", details: { error: Object.assign(new Error("1 subtest failed"), { failureType: "subtestsFailed" }) } } },
+      { type: "test:fail", data: { name: "test", todo: false, details: { error: Object.assign(new Error("x"), { failureType: "testCodeFailure" }) } } }
+    ]);
+
+    assert.deepEqual(lines.map((line) => line.name), ["test"]);
+  });
+
+  it("reports what the failing files printed, not the passing ones", async () => {
+    const summary = { counts: {}, duration_ms: 1 };
+    const lines = await collectLines([
+      { type: "test:stdout", data: { file: "ok.mjs", message: "fine\n" } },
+      { type: "test:stdout", data: { file: "ko.mjs", message: "one\n" } },
+      { type: "test:stderr", data: { file: "ko.mjs", message: "two\n" } },
+      { type: "test:summary", data: { file: path.resolve("ok.mjs"), success: true, ...summary } },
+      { type: "test:fail", data: { name: "from a helper", file: path.resolve("helper.mjs"), details: {} } },
+      { type: "test:summary", data: { file: path.resolve("ko.mjs"), success: false, ...summary } }
+    ]);
+
+    assert.deepEqual(lines.filter((line) => line.type === "test:output"), [{ type: "test:output", file: "ko.mjs", text: "one\ntwo\n" }]);
   });
 
   it("ignores event types we don't care about", async () => {
