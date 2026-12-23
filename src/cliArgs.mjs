@@ -62,8 +62,12 @@ export function parseCliArgs(argv, { cwd, maxConcurrency }) {
 
   const { concurrency, notice } = parseConcurrency(options.concurrency, maxConcurrency);
 
-  if (options.ref && !options.changed) {
+  if (options.ref !== undefined && !options.changed) {
     throw new UsageError("--ref only applies with --changed");
+  }
+  // Typically an unset variable in CI: auto-detecting could run nothing and pass.
+  if (options.ref === "") {
+    throw new UsageError("--ref can't be empty");
   }
   if (options.watch && options.junit) {
     throw new UsageError("--watch and --junit can't be combined");

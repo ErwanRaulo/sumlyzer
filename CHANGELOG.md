@@ -14,6 +14,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `[watch] stopping.`; it now stops like it does between runs.
 - A workspace that couldn't be launched during a `--watch` re-run crashed
   sumlyzer with a stack trace instead of its one-line error.
+- `--changed` ran nothing and passed when the project is in a subdirectory of
+  the git repository, or when the changed file has a non-ASCII name.
+- `--changed` missed the workspace a file was moved out of.
+- An empty `--ref` (an unset CI variable) is now an error, instead of being
+  auto-detected.
 
 ## [1.6.0] - 2026-11-27
 

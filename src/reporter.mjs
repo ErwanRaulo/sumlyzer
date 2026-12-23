@@ -203,7 +203,7 @@ export function printWorkspaceStart(name) {
   process.stdout.write(dim(`running ${name}\n`));
 }
 
-/** @param {import("./changed.mjs").ChangedRef & { autoDetected: boolean }} changedRef */
+/** @param {import("./git.mjs").ChangedRef & { autoDetected: boolean }} changedRef */
 export function printChangedRef({ label, reason, autoDetected }) {
   if (autoDetected) {
     console.log(dim(`--changed: no --ref given, comparing against "${label}" (${reason})`));

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { access, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, appendFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -749,6 +749,55 @@ describe("sumlyzer --changed behavior", () => {
     assert.ok(stdout.includes('comparing against "merge-base with "origin/main""'), stdout);
     assert.match(stdout, /✓ app-b/);
     assert.doesNotMatch(stdout, /app-a/);
+  });
+
+  it("finds the changed workspace when the project is in a subdirectory of the git repository", async () => {
+    await withTempDir("sumlyzer-changed-subdir-", async (repo) => {
+      const dir = path.join(repo, "project");
+      await cp(CHANGED_FIXTURE, dir, { recursive: true });
+      await git(["init", "-q"], repo);
+      await commitAll(repo, "baseline");
+      await appendFile(path.join(dir, "workspaces/app-a/test/index.spec.mjs"), "\n");
+
+      const { stdout, code } = await runCli(["--changed"], dir);
+
+      assert.equal(code, 0);
+      assert.match(stdout, /✓ app-a/);
+      assert.doesNotMatch(stdout, /app-b/);
+    });
+  });
+
+  it("finds the workspace of a changed file whose name isn't ASCII", async () => {
+    const { dir } = await gitFixture();
+    await writeFile(path.join(dir, "workspaces/app-a/été.md"), "note\n");
+
+    const { stdout, code } = await runCli(["--changed"], dir);
+
+    assert.equal(code, 0);
+    assert.match(stdout, /✓ app-a/);
+    assert.doesNotMatch(stdout, /outside every workspace/);
+  });
+
+  it("runs both workspaces when a file moves from one to the other", async () => {
+    const { dir } = await gitFixture();
+    await writeFile(path.join(dir, "workspaces/app-a/NOTES.md"), "a note long enough to be detected as a rename\n");
+    await commitAll(dir, "add a note");
+    await git(["mv", "workspaces/app-a/NOTES.md", "workspaces/app-b/NOTES.md"], dir);
+
+    const { stdout, code } = await runCli(["--changed"], dir);
+
+    assert.equal(code, 0);
+    assert.match(stdout, /✓ app-a/);
+    assert.match(stdout, /✓ app-b/);
+  });
+
+  it("rejects an empty --ref instead of auto-detecting one", async () => {
+    const { dir } = await gitFixture();
+
+    const { stdout, code } = await runCli(["--changed", "--ref", ""], dir);
+
+    assert.equal(code, 1);
+    assert.match(stdout, /--ref can't be empty/);
   });
 
   it("prints a friendly message instead of a stack trace when the cwd isn't a git repo", async () => {
