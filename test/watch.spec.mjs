@@ -56,6 +56,12 @@ function waitFor(predicate, timeoutMs = 10000) {
   });
 }
 
+// File timestamps are a few ms behind the clock: right after a run, an edit would look like a write of its script.
+async function editFile(file, content) {
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await writeFile(file, content);
+}
+
 async function withWatchFixture(fn, { args = [], prepare = async () => {} } = {}) {
   const cwd = await mkdtemp(path.join(tmpdir(), "sumlyzer-watch-"));
   await cp(FIXTURE, cwd, { recursive: true });
@@ -96,10 +102,10 @@ describe("sumlyzer --watch", () => {
     await withWatchFixture(async ({ cwd, getStdout }) => {
       await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
 
-      await writeFile(path.join(cwd, "workspaces/dependent/run.mjs"), SLOW_SCRIPT);
+      await editFile(path.join(cwd, "workspaces/dependent/run.mjs"), SLOW_SCRIPT);
       await waitFor(() => /re-running: dependent/.test(getStdout()));
       await new Promise((resolve) => setTimeout(resolve, 500));
-      await writeFile(path.join(cwd, "workspaces/dependent/marker.txt"), "edited during the run");
+      await editFile(path.join(cwd, "workspaces/dependent/marker.txt"), "edited during the run");
 
       await waitFor(() => countOf(getStdout(), "re-running: dependent") === 2);
       assert.equal(countOf(getStdout(), "1/1 workspaces passed."), 1, getStdout());
@@ -111,9 +117,9 @@ describe("sumlyzer --watch", () => {
     await withWatchFixture(async ({ cwd, getStdout }) => {
       await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
 
-      await writeFile(path.join(cwd, "workspaces/dependent/run.mjs"), SLOW_SCRIPT);
+      await editFile(path.join(cwd, "workspaces/dependent/run.mjs"), SLOW_SCRIPT);
       await waitFor(() => /re-running: dependent/.test(getStdout()));
-      await writeFile(path.join(cwd, "workspaces/base/marker.txt"), "changed");
+      await editFile(path.join(cwd, "workspaces/base/marker.txt"), "changed");
 
       await waitFor(() => /re-running: base, dependent/.test(getStdout()));
       assert.equal(countOf(getStdout(), "1/1 workspaces passed."), 1, getStdout());
@@ -126,7 +132,7 @@ describe("sumlyzer --watch", () => {
     await withWatchFixture(async ({ cwd, getStdout }) => {
       await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
 
-      await writeFile(path.join(cwd, "workspaces/base/marker.txt"), "changed");
+      await editFile(path.join(cwd, "workspaces/base/marker.txt"), "changed");
 
       await waitFor(() => /\[watch\] change detected in base .*re-running: base, dependent/.test(getStdout()));
       await waitFor(() => getStdout().split("2/2 workspaces passed.").length - 1 >= 2);
@@ -137,7 +143,7 @@ describe("sumlyzer --watch", () => {
     await withWatchFixture(async ({ cwd, getStdout }) => {
       await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
 
-      await writeFile(path.join(cwd, "workspaces/base/marker.txt"), "changed");
+      await editFile(path.join(cwd, "workspaces/base/marker.txt"), "changed");
       await waitFor(() => getStdout().split("2/2 workspaces passed.").length - 1 >= 2);
 
       // "base"'s own run.mjs writes self-output.txt on every run (simulating coverage-like
@@ -153,7 +159,7 @@ describe("sumlyzer --watch", () => {
     await withWatchFixture(async ({ cwd, getStdout }) => {
       await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
 
-      await writeFile(path.join(cwd, "workspaces/dependent/marker.txt"), "changed");
+      await editFile(path.join(cwd, "workspaces/dependent/marker.txt"), "changed");
 
       await waitFor(() => /\[watch\] change detected in dependent /.test(getStdout()));
       await waitFor(() => getStdout().split("1/1 workspaces passed.").length - 1 >= 1);
@@ -169,7 +175,7 @@ describe("sumlyzer --watch", () => {
       await waitFor(() => /1\/1 workspaces passed\./.test(getStdout()));
       assert.doesNotMatch(getStdout(), /running base/);
 
-      await writeFile(path.join(cwd, "workspaces/base/run.mjs"), "");
+      await editFile(path.join(cwd, "workspaces/base/run.mjs"), "");
 
       await waitFor(() => /\[watch\] change detected in base .*re-running: base, dependent/.test(getStdout()));
       await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
@@ -177,7 +183,7 @@ describe("sumlyzer --watch", () => {
       args: ["--changed"],
       prepare: async (cwd) => {
         await commitFixture(cwd);
-        await writeFile(path.join(cwd, "workspaces/dependent/marker.txt"), "changed");
+        await editFile(path.join(cwd, "workspaces/dependent/marker.txt"), "changed");
       }
     });
   });
@@ -186,7 +192,7 @@ describe("sumlyzer --watch", () => {
     await withWatchFixture(async ({ cwd, getStdout }) => {
       await waitFor(() => /\[watch\] nothing to run yet, waiting for a change\./.test(getStdout()));
 
-      await writeFile(path.join(cwd, "workspaces/dependent/marker.txt"), "changed");
+      await editFile(path.join(cwd, "workspaces/dependent/marker.txt"), "changed");
 
       await waitFor(() => /re-running: dependent/.test(getStdout()));
       await waitFor(() => /1\/1 workspaces passed\./.test(getStdout()));
@@ -210,7 +216,7 @@ describe("sumlyzer --watch", () => {
       await waitFor(() => /2\/2 workspaces passed\./.test(getStdout()));
 
       const marker = `sumlyzer-watch-rerun-${process.pid}-${Date.now()}`;
-      await writeFile(
+      await editFile(
         path.join(cwd, "workspaces/dependent/run.mjs"),
         // The marker is on the command line, for pgrep, of a process the script itself starts.
         `import { spawn } from "node:child_process";\nspawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "${marker}"], { stdio: "inherit" });\n`
