@@ -11,7 +11,7 @@ that's a significant expansion of scope, not a small patch.
 
 ## Setup
 
-Requires Node.js >= 22 (native `styleText`, `Promise.withResolvers`).
+Requires Node.js >= 22.10 (`test:summary` events of `node:test`).
 
 ```
 git clone <your fork>
