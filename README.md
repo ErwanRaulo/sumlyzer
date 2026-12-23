@@ -67,7 +67,7 @@ Exit code: `0` if every workspace passes, `1` if one fails or on an error, `130`
 
 - **`--junit`**: each `<testsuite>` is prefixed with its workspace name. A workspace that produces no report is left out, with a warning.
 - **`--ff`** with `--concurrency`: workspaces already running finish, the others are skipped.
-- **`--changed`**: without `--ref`, compares to `HEAD` if there are uncommitted changes, else to the merge-base with the upstream, else to `HEAD`. In CI, pass `--ref`: a detached checkout has no upstream, so nothing would run.
+- **`--changed`**: without `--ref`, compares to `HEAD` if there are uncommitted changes, else to the merge-base with the upstream. In CI, pass `--ref`: a detached checkout has no upstream, which is an error.
 - **`--watch`**: ignores `node_modules`, `coverage`, dotfiles, and the files a script writes during the first run. Stop with `Ctrl+C`.
 - **Dependents** (`--changed`, `--watch`) are followed transitively through `dependencies` and `devDependencies`.
 - **GitHub Actions**: each workspace's output is folded in a `::group::` block.

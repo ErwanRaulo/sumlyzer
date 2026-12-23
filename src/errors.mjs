@@ -70,6 +70,13 @@ export class GitDiffError extends SumlyzerError {
   }
 }
 
+export class NoDefaultRefError extends SumlyzerError {
+  constructor() {
+    super("--changed: no uncommitted changes and no upstream branch to compare against. Pass a git ref, e.g. --ref origin/main.");
+    this.name = "NoDefaultRefError";
+  }
+}
+
 /** Not printed: the CLI exits with 128 + the signal number, as shells do. */
 export class InterruptedError extends Error {
   /** @param {"SIGINT" | "SIGTERM"} signal */

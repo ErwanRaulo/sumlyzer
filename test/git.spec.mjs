@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { GitDiffError } from "../src/errors.mjs";
+import { GitDiffError, NoDefaultRefError } from "../src/errors.mjs";
 import { getChangedFiles, resolveDefaultRef } from "../src/git.mjs";
 import { git, commitAll, withTempDir } from "./gitTestHelpers.mjs";
 
@@ -92,15 +92,13 @@ describe("resolveDefaultRef", () => {
       await commitAll(dir, "add the project");
       await writeFile(path.join(dir, "file.txt"), "dirty\n");
 
-      assert.equal(resolveDefaultRef(project).reason, "no upstream configured");
+      assert.throws(() => resolveDefaultRef(project), NoDefaultRefError);
     });
   });
 
-  it("resolves to HEAD when the tree is clean and no upstream is configured", async () => {
+  it("throws when the tree is clean and no upstream is configured", async () => {
     await withGitRepo(async (dir) => {
-      const result = resolveDefaultRef(dir);
-
-      assert.deepEqual(result, { ref: "HEAD", label: "HEAD", reason: "no upstream configured" });
+      assert.throws(() => resolveDefaultRef(dir), NoDefaultRefError);
     });
   });
 

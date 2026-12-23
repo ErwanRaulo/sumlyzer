@@ -828,12 +828,23 @@ describe("sumlyzer --changed behavior", () => {
 
   it("reports when nothing changed against the auto-detected ref", async () => {
     const { dir } = await gitFixture();
+    await git(["branch", "origin/main"], dir);
+    await git(["branch", "--set-upstream-to=origin/main"], dir);
 
     const { stdout, code } = await runCli(["--changed"], dir);
 
     assert.equal(code, 0);
-    assert.match(stdout, /no --ref given, comparing against "HEAD" \(no upstream configured\)/);
-    assert.match(stdout, /No changes detected against "HEAD"/);
+    assert.match(stdout, /No changes detected against "merge-base with "origin\/main""/);
+  });
+
+  it("fails and asks for --ref on a detached checkout, instead of passing without running anything", async () => {
+    const { dir } = await gitFixture();
+    await git(["checkout", "-q", "--detach"], dir);
+
+    const { stderr, code } = await runCli(["--changed"], dir);
+
+    assert.equal(code, 1);
+    assert.match(stderr, /no upstream branch to compare against\. Pass a git ref, e\.g\. --ref origin\/main/);
   });
 
   it("auto-detects the merge-base with the upstream when the tree is clean and ahead", async () => {
@@ -925,7 +936,7 @@ describe("sumlyzer --changed behavior", () => {
     const { dir } = await gitFixture();
     const junitPath = path.join(dir, "junit.xml");
 
-    const { stdout, code } = await runCli(["--changed", "--junit", junitPath], dir);
+    const { stdout, code } = await runCli(["--changed", "--ref", "HEAD", "--junit", junitPath], dir);
 
     assert.equal(code, 0);
     assert.ok(stdout.includes(`--junit: no report written to "${junitPath}" (no workspace ran)`), stdout);
