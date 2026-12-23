@@ -3,8 +3,11 @@
 export const FAIL_EVENT = "test:fail";
 export const SUMMARY_EVENT = "test:summary";
 export const OUTPUT_EVENT = "test:output";
+export const BAIL_EVENT = "test:bail";
+export const BAIL_LINE = `\n${JSON.stringify({ type: BAIL_EVENT })}\n`;
 
 export const JUNIT_DIR_ENV = "SUMLYZER_JUNIT_DIR";
+export const FAIL_FAST_ENV = "SUMLYZER_FAIL_FAST";
 
 /**
  * @typedef {object} ReportedError
@@ -68,6 +71,17 @@ function addCounts(total, counts) {
   };
 }
 
+/** Tells, chunk after chunk of a workspace's stdout, whether its reporter gave up at a failure. */
+export function createBailDetector() {
+  let tail = "";
+
+  return (/** @type {Buffer} */ chunk) => {
+    const text = tail + chunk.toString("latin1");
+    tail = text.slice(-BAIL_LINE.length);
+    return text.includes(BAIL_LINE);
+  };
+}
+
 /**
  * Parses the event lines back out of a workspace's captured stdout, in sumlyzer's process.
  * @param {string} output
@@ -83,6 +97,9 @@ export function parseReporterEvents(output) {
   for (const line of output.split("\n")) {
     const event = parseEvent(line.trim());
 
+    if (event?.type === BAIL_EVENT) {
+      return { counts: null, failures, testOutputs }; // Counts of a previous `node --test` would look complete.
+    }
     if (event?.type === FAIL_EVENT && typeof event.name === "string") {
       failures.push({ name: event.name, durationMs: event.durationMs, error: event.error });
     }

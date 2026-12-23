@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { FAIL_EVENT, OUTPUT_EVENT, SUMMARY_EVENT } from "./nodeTestEvents.mjs";
+import { BAIL_LINE, FAIL_EVENT, FAIL_FAST_ENV, OUTPUT_EVENT, SUMMARY_EVENT } from "./nodeTestEvents.mjs";
 
 /**
  * @typedef {object} NodeTestFailEvent
@@ -76,6 +76,21 @@ function isOutputEvent(event) {
 }
 
 /**
+ * node:test holds a file's "test:fail" back until the files before it are done, but emits its
+ * "test:complete" right away (since Node.js 24). Not for the file itself, which only says
+ * "test failed": what it printed, held back too, tells why.
+ * @param {NodeTestEvent} event
+ * @returns {event is NodeTestFailEvent}
+ */
+function isEarlyFailEvent(event) {
+  if (event.type !== "test:complete") {
+    return false;
+  }
+  const { name, file, details } = /** @type {NodeTestFailEvent["data"] & { details?: { passed?: boolean } }} */ (event.data);
+  return details?.passed === false && !(file && path.resolve(name) === path.resolve(file));
+}
+
+/**
  * A failing todo test doesn't fail the run, and a suite only repeats its tests' failures.
  * @param {NodeTestFailEvent["data"]} data
  */
@@ -122,6 +137,11 @@ function eventLine(event) {
   return `\n${JSON.stringify(event)}\n`;
 }
 
+/** @param {FileOutputs} outputs */
+function outputLines(outputs) {
+  return outputs.failed().map((output) => eventLine({ type: OUTPUT_EVENT, ...output }));
+}
+
 /** @param {NodeTestSummaryEvent["data"]} data */
 function summaryLine({ counts, duration_ms: durationMs }) {
   return eventLine({
@@ -155,6 +175,7 @@ function isAggregateSummary(data) {
  * @returns {AsyncGenerator<string>}
  */
 export default async function* nodeTestReporter(source) {
+  const failFast = process.env[FAIL_FAST_ENV] === "1";
   const outputs = new FileOutputs();
   /** @type {NodeTestSummaryEvent["data"] | undefined} */
   let summary;
@@ -163,10 +184,15 @@ export default async function* nodeTestReporter(source) {
     if (isOutputEvent(event)) {
       outputs.add(event.data);
     }
-    else if (isFailEvent(event) && isReportedFailure(event.data)) {
+    else if ((isFailEvent(event) || (failFast && isEarlyFailEvent(event))) && isReportedFailure(event.data)) {
       const { name, file, details } = event.data;
       outputs.markFailed(file);
       yield eventLine({ type: FAIL_EVENT, name, durationMs: details?.duration_ms ?? 0, error: pickError(details?.error) });
+      if (failFast) {
+        yield* outputLines(outputs);
+        yield BAIL_LINE; // Last: sumlyzer kills this process when it reads it.
+        return;
+      }
     }
     else if (isSummaryEvent(event)) {
       const { file, success } = event.data;
@@ -186,7 +212,5 @@ export default async function* nodeTestReporter(source) {
   if (summary) {
     yield summaryLine(summary);
   }
-  for (const output of outputs.failed()) {
-    yield eventLine({ type: OUTPUT_EVENT, ...output });
-  }
+  yield* outputLines(outputs);
 }

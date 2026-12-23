@@ -29,7 +29,7 @@ describe("prepareEnv", () => {
   });
 
   it("also registers the junit reporter, with its directory, when one is given", () => {
-    const env = prepareEnv({}, "/tmp/my project/junit");
+    const env = prepareEnv({}, { junitDir: "/tmp/my project/junit" });
 
     assert.equal(env.NODE_OPTIONS, `${TEST_REPORTER_FLAGS} --test-reporter="${JUNIT_REPORTER_URL}" --test-reporter-destination=stdout`);
     assert.equal(env.SUMLYZER_JUNIT_DIR, "/tmp/my project/junit");
@@ -40,7 +40,7 @@ describe("prepareEnv", () => {
       const junitDir = path.join(dir, String.raw`out\with\backslashes and spaces`);
       await writeFile(path.join(dir, "ok.spec.mjs"), "import { test } from 'node:test'; test('ok', () => {});");
 
-      const env = prepareEnv({ ...process.env }, junitDir);
+      const env = prepareEnv({ ...process.env }, { junitDir });
       await execFileAsync(process.execPath, ["--test", "ok.spec.mjs"], { cwd: dir, env });
       await execFileAsync(process.execPath, ["--test", "ok.spec.mjs"], { cwd: dir, env });
 
@@ -53,6 +53,15 @@ describe("prepareEnv", () => {
 
     assert.equal(env.NODE_TEST_CONTEXT, undefined);
     assert.equal(env.PATH, "/usr/bin");
+  });
+});
+
+describe("prepareEnv with failFast", () => {
+  it("tells the reporter, without leaking it to a sumlyzer started by a script", () => {
+    const env = prepareEnv({}, { failFast: true });
+
+    assert.equal(env.SUMLYZER_FAIL_FAST, "1");
+    assert.equal(prepareEnv(env).SUMLYZER_FAIL_FAST, undefined);
   });
 });
 

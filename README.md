@@ -40,7 +40,7 @@ Run from the root of an npm workspaces project.
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--script <name>` | `test` | npm script to run per workspace |
-| `--ff` | off | stop at the first failing workspace |
+| `--ff` | off | stop everything at the first failing test |
 | `-c, --concurrency <n>` | `1` | run up to `<n>` workspaces at once |
 | `--changed` | off | only run changed workspaces and the ones that depend on them |
 | `--junit <path>` | off | write an aggregated JUnit XML report |
@@ -67,7 +67,7 @@ Exit code: `0` if every workspace passes, `1` if one fails or on an error, `130`
 
 - **`--junit`**: each `<testsuite>` is prefixed with its workspace name. A workspace that produces no report is left out, with a warning.
 - **`--changed --watch`**: only the first run is limited to the changed workspaces, then every workspace is watched.
-- **`--ff`** with `--concurrency`: workspaces already running finish, the others are skipped.
+- **`--ff`**: the failing workspace is stopped at its first failing test, so it has no test counts. The others are skipped, including those already running. With `--junit`, running workspaces finish, to keep the report complete.
 - **`--changed`**: without `--ref`, compares to `HEAD` if there are uncommitted changes, else to the merge-base with the upstream. In CI, pass `--ref`: a detached checkout has no upstream, which is an error.
 - **`--watch`**: ignores `node_modules`, `coverage`, dotfiles, and the files a script writes during the first run. Stop with `Ctrl+C`.
 - **Dependents** (`--changed`, `--watch`) are followed transitively through `dependencies`, `devDependencies`, `peerDependencies` and `optionalDependencies`.

@@ -34,10 +34,8 @@ export function groupTitle(name, result) {
 
 /** @param {WorkspaceResult} result */
 function groupContent(result) {
-  if (!result.counts) {
-    return result.output;
-  }
-  return [renderSummaryText(result.counts), failureRecap(result)].filter(Boolean).join("\n\n");
+  const { counts, output } = result;
+  return [counts && renderSummaryText(counts), failureRecap(result)].filter(Boolean).join("\n\n") || output;
 }
 
 // https://docs.github.com/actions/how-tos/write-workflows/choose-what-workflows-do/workflow-commands#grouping-log-lines
