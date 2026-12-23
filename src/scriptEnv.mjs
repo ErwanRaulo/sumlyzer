@@ -28,10 +28,10 @@ function binPath(root, cwd) {
 
 // Only the main script gets the runner's reporter: a hook running its own
 // `node --test` would otherwise overwrite the main script's counts and JUnit report.
-/** @param {{ root: string, workspace: import("./workspaces.mjs").RunnableWorkspace, phase: import("./workspaces.mjs").ScriptPhase, junitDestPath?: string }} params */
-export function scriptEnv({ root, workspace, phase, junitDestPath }) {
+/** @param {{ root: string, workspace: import("./workspaces.mjs").RunnableWorkspace, phase: import("./workspaces.mjs").ScriptPhase, junitDir?: string }} params */
+export function scriptEnv({ root, workspace, phase, junitDir }) {
   const cwd = workspace.dir;
-  const base = phase.isMain ? runner.prepareEnv(process.env, junitDestPath) : process.env;
+  const base = phase.isMain ? runner.prepareEnv(process.env, junitDir) : process.env;
 
   return currentPlatform.withPath(
     { ...base, ...npmScriptEnv({ pkg: workspace.pkg, pkgDir: cwd, event: phase.event, script: phase.command }) },

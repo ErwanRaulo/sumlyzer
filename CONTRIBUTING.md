@@ -51,6 +51,7 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 | `scriptEnv.mjs` | Child environment: npm variables, `PATH`, runner options |
 | `runner.mjs` | The test runner in use (`runners/nodeTest.mjs`), which returns structured results |
 | `runners/nodeTestReporter.mjs` | The `node:test` reporter, runs inside each workspace's process |
+| `runners/nodeTestJunitReporter.mjs` | Same, for `--junit`: one file per process |
 | `runners/nodeTestEvents.mjs` | The protocol between that reporter and sumlyzer |
 | `rerunQueue.mjs` | `--watch` scheduling: one run at a time, edits told apart from generated files |
 | `changed.mjs`, `watch.mjs`, `junitReport.mjs` | `--changed`, `--watch`, `--junit` |

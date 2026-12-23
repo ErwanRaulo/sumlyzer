@@ -1,13 +1,17 @@
-import { FAIL_EVENT, SUMMARY_EVENT } from "./nodeTestEvents.mjs";
+import path from "node:path";
+
+import { FAIL_EVENT, OUTPUT_EVENT, SUMMARY_EVENT } from "./nodeTestEvents.mjs";
 
 /**
  * @typedef {object} NodeTestFailEvent
  * @property {"test:fail"} type
  * @property {object} data
  * @property {string} data.name
+ * @property {string} [data.file]
+ * @property {string | boolean} [data.todo]
  * @property {object} [data.details]
  * @property {number} [data.details.duration_ms]
- * @property {Error & { cause?: Error }} [data.details.error]
+ * @property {Error & { cause?: Error, failureType?: string }} [data.details.error]
  */
 
 /**
@@ -15,6 +19,7 @@ import { FAIL_EVENT, SUMMARY_EVENT } from "./nodeTestEvents.mjs";
  * @property {"test:summary"} type
  * @property {object} data
  * @property {string} [data.file] absent only on the one aggregate summary emitted at the end of the run
+ * @property {boolean} [data.success]
  * @property {number} data.duration_ms
  * @property {object} data.counts
  * @property {number} data.counts.tests
@@ -25,7 +30,13 @@ import { FAIL_EVENT, SUMMARY_EVENT } from "./nodeTestEvents.mjs";
  * @property {number} data.counts.cancelled
  */
 
-/** @typedef {NodeTestFailEvent | NodeTestSummaryEvent | { type: string, data: object }} NodeTestEvent */
+/**
+ * @typedef {object} NodeTestOutputEvent
+ * @property {"test:stdout" | "test:stderr"} type
+ * @property {{ file: string, message: string }} data
+ */
+
+/** @typedef {NodeTestFailEvent | NodeTestSummaryEvent | NodeTestOutputEvent | { type: string, data: object }} NodeTestEvent */
 
 /**
  * @param {Error & { cause?: Error }} [error]
@@ -57,8 +68,79 @@ function isSummaryEvent(event) {
 }
 
 /**
- * node:test emits a "test:summary" per file plus one aggregate at the end.
- * the aggregate is the only one without a "file" attached.
+ * @param {NodeTestEvent} event
+ * @returns {event is NodeTestOutputEvent}
+ */
+function isOutputEvent(event) {
+  return event.type === "test:stdout" || event.type === "test:stderr";
+}
+
+/**
+ * A failing todo test doesn't fail the run, and a suite only repeats its tests' failures.
+ * @param {NodeTestFailEvent["data"]} data
+ */
+function isReportedFailure({ todo, details }) {
+  return (todo === undefined || todo === false) && details?.error?.failureType !== "subtestsFailed";
+}
+
+/** Keeps what each test file prints until it's known whether the file fails. */
+class FileOutputs {
+  /** @type {Map<string, { file: string, text: string }>} */
+  #outputs = new Map();
+  /** @type {Set<string>} */
+  #failedPaths = new Set();
+
+  /** @param {NodeTestOutputEvent["data"]} data */
+  add({ file, message }) {
+    const filePath = path.resolve(file);
+    const text = (this.#outputs.get(filePath)?.text ?? "") + message;
+    this.#outputs.set(filePath, { file, text });
+  }
+
+  /** @param {string} [file] */
+  markFailed(file) {
+    if (file) {
+      this.#failedPaths.add(path.resolve(file));
+    }
+  }
+
+  /** @param {string} file */
+  discard(file) {
+    this.#outputs.delete(path.resolve(file));
+  }
+
+  failed() {
+    return [...this.#outputs].filter(([filePath]) => this.#failedPaths.has(filePath)).map(([, output]) => output);
+  }
+}
+
+/**
+ * Starts on a new line: a test may have written to stdout without ending its own.
+ * @param {object} event
+ */
+function eventLine(event) {
+  return `\n${JSON.stringify(event)}\n`;
+}
+
+/** @param {NodeTestSummaryEvent["data"]} data */
+function summaryLine({ counts, duration_ms: durationMs }) {
+  return eventLine({
+    type: SUMMARY_EVENT,
+    counts: {
+      tests: counts.tests,
+      pass: counts.passed,
+      fail: counts.failed,
+      skip: counts.skipped,
+      todo: counts.todo,
+      cancelled: counts.cancelled
+    },
+    durationMs
+  });
+}
+
+/**
+ * node:test emits a "test:summary" per file plus one aggregate at the end,
+ * the only one without a "file". `node <file>`, without --test, has no aggregate.
  * @param {NodeTestSummaryEvent["data"]} data
  * @returns {boolean}
  */
@@ -73,33 +155,38 @@ function isAggregateSummary(data) {
  * @returns {AsyncGenerator<string>}
  */
 export default async function* nodeTestReporter(source) {
-  for await (const event of source) {
-    if (isFailEvent(event)) {
-      const line = {
-        type: FAIL_EVENT,
-        name: event.data.name,
-        durationMs: event.data.details?.duration_ms ?? 0,
-        error: pickError(event.data.details?.error)
-      };
-      yield `${JSON.stringify(line)}\n`;
-      continue;
-    }
+  const outputs = new FileOutputs();
+  /** @type {NodeTestSummaryEvent["data"] | undefined} */
+  let summary;
 
-    if (isSummaryEvent(event) && isAggregateSummary(event.data)) {
-      const { counts, duration_ms: durationMs } = event.data;
-      const line = {
-        type: SUMMARY_EVENT,
-        counts: {
-          tests: counts.tests,
-          pass: counts.passed,
-          fail: counts.failed,
-          skip: counts.skipped,
-          todo: counts.todo,
-          cancelled: counts.cancelled
-        },
-        durationMs
-      };
-      yield `${JSON.stringify(line)}\n`;
+  for await (const event of source) {
+    if (isOutputEvent(event)) {
+      outputs.add(event.data);
     }
+    else if (isFailEvent(event) && isReportedFailure(event.data)) {
+      const { name, file, details } = event.data;
+      outputs.markFailed(file);
+      yield eventLine({ type: FAIL_EVENT, name, durationMs: details?.duration_ms ?? 0, error: pickError(details?.error) });
+    }
+    else if (isSummaryEvent(event)) {
+      const { file, success } = event.data;
+      if (isAggregateSummary(event.data) || !summary) {
+        summary = event.data;
+      }
+      if (success && file) {
+        outputs.discard(file);
+      }
+      else {
+        // The failing test itself may come from a helper: its "file" isn't the test file's.
+        outputs.markFailed(file);
+      }
+    }
+  }
+
+  if (summary) {
+    yield summaryLine(summary);
+  }
+  for (const output of outputs.failed()) {
+    yield eventLine({ type: OUTPUT_EVENT, ...output });
   }
 }

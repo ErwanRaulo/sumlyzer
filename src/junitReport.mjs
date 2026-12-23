@@ -1,4 +1,4 @@
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { buildJunitReport } from "./junit.mjs";
@@ -12,17 +12,24 @@ const DEFAULT_JUNIT_FILENAME = "junit.xml";
  * @property {Error | null} error why the report couldn't be written
  */
 
+/** @param {string} dir */
+async function readReports(dir) {
+  const files = await readdir(dir);
+  return Promise.all(files.sort().map((file) => readFile(path.join(dir, file), "utf8")));
+}
+
 /** @param {import("./workspaceProcess.mjs").WorkspaceResult[]} results */
 async function collectJunitEntries(results) {
   const entries = [];
   const missing = [];
 
   for (const result of results) {
-    if (!result.junitDestPath) {
+    if (!result.junitDir) {
       continue;
     }
     try {
-      entries.push({ name: result.workspace.name, xml: await readFile(result.junitDestPath, "utf8") });
+      const reports = await readReports(result.junitDir);
+      entries.push(...reports.map((xml) => ({ name: result.workspace.name, xml })));
     }
     catch {
       missing.push(result.workspace.name);

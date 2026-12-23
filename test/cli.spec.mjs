@@ -672,6 +672,62 @@ describe("sumlyzer run behavior", () => {
   });
 });
 
+describe("sumlyzer node:test results", () => {
+  /** Runs sumlyzer on a project whose only workspace, "ws", has this test script and these files. */
+  async function runWorkspace({ script, files, args = [], env }) {
+    return withTempDir("sumlyzer-results-", async (dir) => {
+      await mkdir(path.join(dir, "ws"));
+      await writeFile(path.join(dir, "package.json"), JSON.stringify({ workspaces: ["ws"] }));
+      await writeFile(path.join(dir, "ws/package.json"), JSON.stringify({ name: "ws", scripts: { test: script } }));
+      for (const [name, body] of Object.entries(files)) {
+        await writeFile(path.join(dir, "ws", name), `import { describe, it } from "node:test";\n${body}\n`);
+      }
+      const result = await runCli(args, dir, env);
+      const junit = await readFile(path.join(dir, "junit.xml"), "utf8").catch(() => null);
+
+      return { ...result, junit };
+    });
+  }
+
+  it("adds up the results of a script running node --test twice, JUnit included", async () => {
+    const { stdout, junit } = await runWorkspace({
+      script: "node --test a.mjs && node --test b.mjs",
+      files: { "a.mjs": 'it("a1", () => {}); it("a2", () => {});', "b.mjs": 'it("b1", () => {});' },
+      args: ["--junit", "junit.xml"]
+    });
+
+    assert.match(stdout, /│ 3 +│ 3 +│ 0 +│/);
+    assert.match(junit, /a1[\s\S]*a2[\s\S]*b1/);
+    assertWellFormedXml(junit);
+  });
+
+  it("lists a failure once, with what its file printed, and leaves out the todo tests", async () => {
+    const { stdout, code } = await runWorkspace({
+      script: "node --test a.mjs",
+      files: {
+        "a.mjs": `it("unfinished", { todo: true }, () => { throw new Error("todo error"); });
+          describe("outer", () => describe("inner", () => it("broken", () => { console.log("debug log"); throw new Error("real error"); })));`
+      }
+    });
+
+    assert.equal(code, 1);
+    assert.match(stdout, /ℹ output of a\.mjs\ndebug log/);
+    assert.match(stdout, /ws\n {4}✖ broken\n$/);
+    assert.doesNotMatch(stdout, /✖ (unfinished|inner|outer)|todo error/);
+  });
+
+  it("reads the results of a test that writes to stdout without a final newline", async () => {
+    const { stdout } = await runWorkspace({
+      script: "node a.mjs",
+      files: { "a.mjs": 'it("broken", () => { process.stdout.write("no newline"); throw new Error("real error"); });' }
+    });
+
+    assert.match(stdout, /✖ broken/);
+    assert.match(stdout, /│ 1 +│ 0 +│ 1 +│/);
+    assert.doesNotMatch(stdout, /"type"/);
+  });
+});
+
 describe("sumlyzer --changed behavior", () => {
   it("also runs the workspaces that depend on a changed one, transitively", async () => {
     const { dir } = await gitFixture(CHANGED_DEPENDENTS_FIXTURE);

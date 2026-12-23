@@ -46,17 +46,27 @@ export function renderSummaryText(counts) {
   ].join("\n");
 }
 
-/** @param {WorkspaceResult} result */
-function failureDetails({ failures, output }) {
-  return failures.length > 0 ? renderFailureRecap(failures) : output;
+/** @param {import("./runners/nodeTestEvents.mjs").ReportedOutput[]} testOutputs */
+export function renderTestOutputs(testOutputs) {
+  return testOutputs.map(({ file, text }) => `ℹ output of ${file}\n${text.trimEnd()}`).join("\n\n");
 }
 
 /** @param {WorkspaceResult} result */
-function ciOutput({ counts, failures, output }) {
-  if (!counts) {
-    return output;
+function failureRecap({ failures, testOutputs }) {
+  return failures.length > 0 ? [renderFailureRecap(failures), renderTestOutputs(testOutputs)].filter(Boolean).join("\n\n") : "";
+}
+
+/** @param {WorkspaceResult} result */
+function failureDetails(result) {
+  return failureRecap(result) || result.output;
+}
+
+/** @param {WorkspaceResult} result */
+function ciOutput(result) {
+  if (!result.counts) {
+    return result.output;
   }
-  return [renderSummaryText(counts), failures.length > 0 ? renderFailureRecap(failures) : null].filter(Boolean).join("\n\n");
+  return [renderSummaryText(result.counts), failureRecap(result)].filter(Boolean).join("\n\n");
 }
 
 // GitHub Actions: https://docs.github.com/actions/how-tos/write-workflows/choose-what-workflows-do/workflow-commands#grouping-log-lines

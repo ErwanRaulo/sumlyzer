@@ -2,6 +2,9 @@
 // process, and sumlyzer: one JSON object per stdout line.
 export const FAIL_EVENT = "test:fail";
 export const SUMMARY_EVENT = "test:summary";
+export const OUTPUT_EVENT = "test:output";
+
+export const JUNIT_DIR_ENV = "SUMLYZER_JUNIT_DIR";
 
 /**
  * @typedef {object} ReportedError
@@ -24,44 +27,72 @@ export const SUMMARY_EVENT = "test:summary";
  * @property {number} skip
  * @property {number} todo
  * @property {number} cancelled
- * @property {number} [durationMs] present once merged with the summary's own duration in parseReporterEvents
+ * @property {number} durationMs
  */
+
+/**
+ * What the tests of a failing file printed.
+ * @typedef {object} ReportedOutput
+ * @property {string} file
+ * @property {string} text
+ */
+
+/** @param {string} line */
+function parseEvent(line) {
+  if (!line.startsWith("{")) {
+    return null;
+  }
+  try {
+    return JSON.parse(line);
+  }
+  catch {
+    return null;
+  }
+}
+
+/**
+ * A script running `node --test` several times emits one summary each time.
+ * @param {ReportedCounts | null} total
+ * @param {ReportedCounts} counts
+ * @returns {ReportedCounts}
+ */
+function addCounts(total, counts) {
+  return total === null ? counts : {
+    tests: total.tests + counts.tests,
+    pass: total.pass + counts.pass,
+    fail: total.fail + counts.fail,
+    skip: total.skip + counts.skip,
+    todo: total.todo + counts.todo,
+    cancelled: total.cancelled + counts.cancelled,
+    durationMs: total.durationMs + counts.durationMs
+  };
+}
 
 /**
  * Parses the event lines back out of a workspace's captured stdout, in sumlyzer's process.
  * @param {string} output
- * @returns {{ counts: ReportedCounts | null, failures: ReportedFailure[] }}
  */
 export function parseReporterEvents(output) {
+  /** @type {ReportedCounts | null} */
   let counts = null;
-  let durationMs = null;
+  /** @type {ReportedFailure[]} */
   const failures = [];
+  /** @type {ReportedOutput[]} */
+  const testOutputs = [];
 
-  for (const rawLine of output.split("\n")) {
-    const line = rawLine.trim();
-    if (!line) {
-      continue;
-    }
-
-    let event;
-    try {
-      event = JSON.parse(line);
-    }
-    catch {
-      continue;
-    }
+  for (const line of output.split("\n")) {
+    const event = parseEvent(line.trim());
 
     if (event?.type === FAIL_EVENT && typeof event.name === "string") {
       failures.push({ name: event.name, durationMs: event.durationMs, error: event.error });
     }
+    else if (event?.type === OUTPUT_EVENT && typeof event.text === "string") {
+      testOutputs.push({ file: event.file, text: event.text });
+    }
     else if (event?.type === SUMMARY_EVENT && event.counts) {
-      counts = event.counts;
-      durationMs = event.durationMs;
+      counts = addCounts(counts, { ...event.counts, durationMs: event.durationMs });
     }
   }
 
-  return {
-    counts: counts ? { ...counts, durationMs } : null,
-    failures
-  };
+  return { counts, failures, testOutputs };
 }
