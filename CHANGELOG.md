@@ -22,6 +22,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `--changed` ran nothing and passed when the project is in a subdirectory of
   the git repository, or when the changed file has a non-ASCII name.
 - `--changed` missed the workspace a file was moved out of.
+- `--changed` and `--watch` missed the dependents linked through
+  `peerDependencies` or `optionalDependencies`.
 - An empty `--ref`, `--junit` or `--script` (an unset CI variable) is now an
   error, instead of being ignored.
 - `--watch` lost a change made while its workspace was running; it now re-runs

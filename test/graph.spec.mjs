@@ -19,6 +19,16 @@ describe("buildDependentsGraph", () => {
     assert.deepEqual([...graph.get("workspaces/top")], []);
   });
 
+  it("follows peerDependencies and optionalDependencies too", () => {
+    const graph = buildDependentsGraph([
+      workspace("workspaces/base", { name: "base" }),
+      workspace("workspaces/plugin", { name: "plugin", peerDependencies: { base: "*" } }),
+      workspace("workspaces/app", { name: "app", optionalDependencies: { base: "*" } })
+    ]);
+
+    assert.deepEqual([...graph.get("workspaces/base")], ["workspaces/plugin", "workspaces/app"]);
+  });
+
   it("ignores dependencies that aren't other workspaces, and self-references", () => {
     const graph = buildDependentsGraph([workspace("workspaces/base", { name: "base", dependencies: { lodash: "^4.0.0", base: "*" } })]);
 
