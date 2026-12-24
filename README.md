@@ -63,6 +63,26 @@ Exit code: `0` if every workspace passes, `1` if one fails or on an error, `130`
 | `sumlyzer` (sequential) | ~21s |
 | `sumlyzer --concurrency 8` | **~6s** |
 
+### Faster test files
+
+`node --test` starts a Node.js process per test file. With many small files, most
+of the time goes there. In a workspace's `test` script, Node.js can run them all in
+one process instead:
+
+```
+"test": "node --test --test-isolation=none"
+```
+
+With Node.js 22, the flag is `--experimental-test-isolation=none`. On 8 workspaces
+of 4 small files, `sumlyzer -c 4` went from 0.58s to 0.20s.
+
+It isn't always safe, nor always faster:
+
+- Files share globals, `process.env` and imported modules: one can break another.
+- A test calling `process.exit(0)` ends the whole run, and the workspace passes
+  without running the rest. Its counts show as `-` in the summary.
+- Files run one after the other: with CPU-heavy tests, `sumlyzer` went from 12s to 22s.
+
 ## Reference
 
 - **`--junit`**: each `<testsuite>` is prefixed with its workspace name. A workspace that produces no report is left out, with a warning.
