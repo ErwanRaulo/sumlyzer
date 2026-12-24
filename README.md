@@ -79,6 +79,17 @@ of 4 small files, `sumlyzer -c 4` went from 0.58s to 0.20s.
 Files then share their state (globals, `process.env`, modules) and run one after
 the other, so it suits light, independent tests best.
 
+## Use with an AI agent
+
+An agent with a terminal needs nothing more than the CLI: the output is short and
+the exit code is clear. Add this to your `AGENTS.md` or `CLAUDE.md`:
+
+```
+- While working, run `npx sumlyzer --ff --changed`: it tests the workspaces you
+  changed and the ones that depend on them, and stops at the first failing test.
+- Before finishing, run `npx sumlyzer` to test every workspace.
+```
+
 ## Reference
 
 - **`--junit`**: each `<testsuite>` is prefixed with its workspace name. A workspace that produces no report is left out, with a warning.
@@ -91,10 +102,6 @@ the other, so it suits light, independent tests best.
 - A workspace whose script sets its own `--test-reporter` is skipped, and listed as such in the summary: it would collide with sumlyzer's.
 
 npm has no fail-fast for `--workspaces` yet, see [npm/rfcs#575](https://github.com/npm/rfcs/issues/575).
-
-## Roadmap
-
-**MCP server**: allow LLM agents to run the fail fast mode on any project organized with npm workspaces.
 
 ## Contributing
 
