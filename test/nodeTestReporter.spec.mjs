@@ -148,6 +148,44 @@ describe("nodeTestReporter (the node:test custom reporter itself)", () => {
     });
   });
 
+  describe("estimates what a single process would save", () => {
+    const counts = {};
+    const fileEvents = (name, { processMs, testsMs }) => [
+      { type: "test:summary", data: { file: path.resolve(name), success: true, counts, duration_ms: testsMs } },
+      { type: "test:complete", data: { name, file: path.resolve(name), details: { passed: true, duration_ms: processMs } } }
+    ];
+    const savingOf = (lines) => lines.find((line) => line.type === "test:isolation")?.savingMs;
+
+    it("counts every start but the shortest", async () => {
+      const lines = await collectLines([
+        ...fileEvents("a.mjs", { processMs: 110, testsMs: 10 }),
+        ...fileEvents("b.mjs", { processMs: 130, testsMs: 10 }),
+        { type: "test:summary", data: { counts, duration_ms: 240 } }
+      ]);
+
+      assert.equal(savingOf(lines), 120);
+    });
+
+    it("says nothing when running the files in parallel is faster", async () => {
+      const lines = await collectLines([
+        ...fileEvents("a.mjs", { processMs: 1040, testsMs: 1000 }),
+        ...fileEvents("b.mjs", { processMs: 1040, testsMs: 1000 }),
+        { type: "test:summary", data: { counts, duration_ms: 1050 } }
+      ]);
+
+      assert.equal(savingOf(lines), undefined);
+    });
+
+    it("says nothing when the files already share a process", async () => {
+      const lines = await collectLines([
+        { type: "test:complete", data: { name: "a", file: path.resolve("a.mjs"), details: { passed: true, duration_ms: 5 } } },
+        { type: "test:summary", data: { counts, duration_ms: 50 } }
+      ]);
+
+      assert.equal(savingOf(lines), undefined);
+    });
+  });
+
   it("ignores event types we don't care about", async () => {
     const lines = await collectLines([
       { type: "test:pass", data: { name: "irrelevant" } },

@@ -4,13 +4,15 @@ import { withJunitDir, writeJunitReport } from "./junitReport.mjs";
 import { selectAffectedWorkspaces } from "./changed.mjs";
 import { getChangedFiles, resolveChangedRef } from "./git.mjs";
 import { watchAndRerun } from "./watch.mjs";
+import { adviseSingleProcess } from "./advice.mjs";
+import { runner } from "./runner.mjs";
 
 /**
  * Returns whether the run failed: a workspace failed or the JUnit report couldn't be written.
  * @param {{ config: RunConfig, reporter: Reporter, signal: AbortSignal, workspaces: RunnableWorkspace[], ownReporterConflicts?: RunnableWorkspace[] }} params
  */
 async function runOnce({ config, reporter, signal, workspaces, ownReporterConflicts = [] }) {
-  const { root, junitPath } = config;
+  const { root, scriptName, junitPath, advice } = config;
 
   const { completed, skipped, junit } = await withJunitDir(junitPath, async (junitDir) => {
     const results = await runWorkspaces(workspaces, {
@@ -29,6 +31,9 @@ async function runOnce({ config, reporter, signal, workspaces, ownReporterConfli
   }
   reporter.printSummary(completed, skipped, ownReporterConflicts);
   reporter.reportOutcome(completed);
+  if (advice) {
+    reporter.printAdvice({ advised: adviseSingleProcess(completed), flag: runner.SINGLE_PROCESS_FLAG, scriptName });
+  }
 
   return completed.some((result) => !result.passed) || Boolean(junit?.error);
 }
@@ -58,6 +63,7 @@ function selectChanged({ reporter, project, candidates, ref }) {
  * @property {boolean} changed
  * @property {string} [ref]
  * @property {boolean} watch
+ * @property {boolean} advice
  */
 
 /**

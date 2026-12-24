@@ -54,6 +54,7 @@ node /path/to/sumlyzer/bin/sumlyzer.mjs --ff
 | `runners/nodeTestJunitReporter.mjs` | Same, for `--junit`: one file per process |
 | `runners/nodeTestEvents.mjs` | The protocol between that reporter and sumlyzer |
 | `rerunQueue.mjs` | `--watch` scheduling: one run at a time, edits told apart from generated files |
+| `advice.mjs` | `--advice`: which workspaces would gain from a single process, pure |
 | `changed.mjs`, `watch.mjs`, `junitReport.mjs` | `--changed`, `--watch`, `--junit` (`junit.mjs` merges the XML, pure) |
 | `errors.mjs` | The expected errors, printed without a stack trace |
 | `reporter.mjs` | Terminal output, the only module that writes; passed to `main()` by the CLI |

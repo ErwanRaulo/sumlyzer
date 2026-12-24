@@ -6,6 +6,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `--advice` lists the workspaces whose test files would run faster in a single
+  process (`--test-isolation=none`), with the estimated time.
+
 ### Changed
 
 - `--ff` stops at the first failing test, and stops the workspaces already

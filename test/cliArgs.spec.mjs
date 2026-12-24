@@ -35,16 +35,18 @@ describe("parseCliArgs", () => {
       concurrency: 1,
       changed: false,
       ref: undefined,
-      watch: false
+      watch: false,
+      advice: false
     });
     assert.ok(Object.isFrozen(config));
   });
 
   it("maps every option to the config", () => {
-    const { config } = parse(["--script", "check", "--ff", "--junit", "out.xml", "-c", "3", "--changed", "--ref", "main"]);
+    const { config } = parse(["--script", "check", "--ff", "--junit", "out.xml", "-c", "3", "--changed", "--ref", "main", "--advice"]);
 
     assert.equal(config.scriptName, "check");
     assert.equal(config.ff, true);
+    assert.equal(config.advice, true);
     assert.equal(config.junitPath, "out.xml");
     assert.equal(config.concurrency, 3);
     assert.equal(config.changed, true);

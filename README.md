@@ -46,6 +46,7 @@ Run from the root of an npm workspaces project.
 | `--junit <path>` | off | write an aggregated JUnit XML report |
 | `--ref <ref>` | auto-detect | git ref to diff against for `--changed` |
 | `-w, --watch` | off | re-run changed workspaces and the ones that depend on them (not with `--junit`) |
+| `--advice` | off | after the run, list the workspaces whose test files would run faster in a single process |
 | `-v, --version` | | print the sumlyzer version |
 | `-h, --help` | | print usage |
 
@@ -66,6 +67,7 @@ Exit code: `0` if every workspace passes, `1` if one fails or on an error, `130`
 ## Reference
 
 - **`--junit`**: each `<testsuite>` is prefixed with its workspace name. A workspace that produces no report is left out, with a warning.
+- **`--advice`**: an estimate, for the workspaces where Node.js's `--test-isolation=none` would save at least a third of the test time. It assumes the files import mostly the same modules. Nothing changes in how the tests run.
 - **`--changed --watch`**: only the first run is limited to the changed workspaces, then every workspace is watched.
 - **`--ff`**: the failing workspace is stopped at its first failing test, so it has no test counts. The others are skipped, including those already running. With `--junit`, running workspaces finish, to keep the report complete.
 - **`--changed`**: without `--ref`, compares to `HEAD` if there are uncommitted changes, else to the merge-base with the upstream. In CI, pass `--ref`: a detached checkout has no upstream, which is an error.

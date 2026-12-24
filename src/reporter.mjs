@@ -142,6 +142,22 @@ export function reportOutcome(results) {
   }
 }
 
+/** @param {{ advised: ReturnType<typeof import("./advice.mjs").adviseSingleProcess>, flag: string, scriptName: string }} params */
+export function printAdvice({ advised, flag, scriptName }) {
+  console.log(bold("\nAdvice"));
+  if (advised.length === 0) {
+    console.log("No workspace would clearly gain from running its test files in a single process.");
+    return;
+  }
+
+  console.log(`${advised.length} workspace(s) would likely run faster with their test files in a single process.`);
+  console.log(`Add ${flag} to the node --test of their "${scriptName}" script. Estimated test time:`);
+  for (const { workspace, durationMs, estimatedMs } of advised) {
+    console.log(`  ${workspace.name}: ${formatSeconds(durationMs)} → ${formatSeconds(estimatedMs)}`);
+  }
+  console.log(dim("The files then share their state, and run one after the other."));
+}
+
 /** @param {string} name */
 export function printWorkspaceStart(name) {
   process.stdout.write(dim(`running ${name}\n`));

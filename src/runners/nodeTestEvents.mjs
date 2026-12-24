@@ -3,6 +3,7 @@
 export const FAIL_EVENT = "test:fail";
 export const SUMMARY_EVENT = "test:summary";
 export const OUTPUT_EVENT = "test:output";
+export const ISOLATION_EVENT = "test:isolation";
 export const BAIL_EVENT = "test:bail";
 export const BAIL_LINE = `\n${JSON.stringify({ type: BAIL_EVENT })}\n`;
 
@@ -93,12 +94,13 @@ export function parseReporterEvents(output) {
   const failures = [];
   /** @type {ReportedOutput[]} */
   const testOutputs = [];
+  let isolationSavingMs = 0;
 
   for (const line of output.split("\n")) {
     const event = parseEvent(line.trim());
 
     if (event?.type === BAIL_EVENT) {
-      return { counts: null, failures, testOutputs }; // Counts of a previous `node --test` would look complete.
+      return { counts: null, failures, testOutputs, isolationSavingMs: 0 }; // Counts of a previous `node --test` would look complete.
     }
     if (event?.type === FAIL_EVENT && typeof event.name === "string") {
       failures.push({ name: event.name, durationMs: event.durationMs, error: event.error });
@@ -106,10 +108,13 @@ export function parseReporterEvents(output) {
     else if (event?.type === OUTPUT_EVENT && typeof event.text === "string") {
       testOutputs.push({ file: event.file, text: event.text });
     }
+    else if (event?.type === ISOLATION_EVENT && typeof event.savingMs === "number") {
+      isolationSavingMs += event.savingMs;
+    }
     else if (event?.type === SUMMARY_EVENT && event.counts) {
       counts = addCounts(counts, { ...event.counts, durationMs: event.durationMs });
     }
   }
 
-  return { counts, failures, testOutputs };
+  return { counts, failures, testOutputs, isolationSavingMs };
 }

@@ -11,6 +11,7 @@ const OPTIONS = /** @type {const} */ ({
   changed: { type: "boolean", default: false },
   ref: { type: "string" },
   watch: { type: "boolean", short: "w", default: false },
+  advice: { type: "boolean", default: false },
   help: { type: "boolean", short: "h", default: false },
   version: { type: "boolean", short: "v", default: false }
 });
@@ -87,7 +88,8 @@ export function parseCliArgs(argv, { cwd, maxConcurrency }) {
       concurrency,
       changed: options.changed,
       ref: options.ref,
-      watch: options.watch
+      watch: options.watch,
+      advice: options.advice
     })
   };
 }
@@ -112,6 +114,8 @@ Options:
   -w, --watch           re-run on file change, only for changed workspaces
                          and the ones that depend on them (can't be combined
                          with --junit)
+  --advice              after the run, list the workspaces whose test files would
+                         run faster in a single process
   -v, --version         print the sumlyzer version
   -h, --help            show this help
 `;

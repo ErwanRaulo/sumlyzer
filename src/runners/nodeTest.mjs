@@ -6,6 +6,10 @@ const JUNIT_REPORTER_URL = new URL("./nodeTestJunitReporter.mjs", import.meta.ur
 
 export { createBailDetector } from "./nodeTestEvents.mjs";
 
+export const SINGLE_PROCESS_FLAG = Number.parseInt(process.versions.node, 10) < 24
+  ? "--experimental-test-isolation=none"
+  : "--test-isolation=none";
+
 const OWN_TEST_REPORTER_FLAG = /--test-reporter(?!-destination)\b/;
 
 /** @param {string} scriptCommand */

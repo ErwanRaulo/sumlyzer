@@ -139,6 +139,7 @@ async function runPhases({ root, workspace, junitDir, failFast, processes }) {
  * @property {import("./runners/nodeTestEvents.mjs").ReportedCounts | null} counts null when the runner's events were not found, or it was cut short by --ff
  * @property {import("./runners/nodeTestEvents.mjs").ReportedFailure[]} failures
  * @property {import("./runners/nodeTestEvents.mjs").ReportedOutput[]} testOutputs
+ * @property {number} isolationSavingMs estimated, if the test files shared a single process
  * @property {string} output the captured output, for workspaces the runner can't parse
  */
 

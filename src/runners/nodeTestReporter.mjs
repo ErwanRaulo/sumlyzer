@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { BAIL_LINE, FAIL_EVENT, FAIL_FAST_ENV, OUTPUT_EVENT, SUMMARY_EVENT } from "./nodeTestEvents.mjs";
+import { BAIL_LINE, FAIL_EVENT, FAIL_FAST_ENV, ISOLATION_EVENT, OUTPUT_EVENT, SUMMARY_EVENT } from "./nodeTestEvents.mjs";
 
 /**
  * @typedef {object} NodeTestFailEvent
@@ -76,6 +76,14 @@ function isOutputEvent(event) {
 }
 
 /**
+ * Whether the event is about the file as a whole, which node:test handles as a test.
+ * @param {{ name?: string, file?: string }} data
+ */
+function isWholeFile({ name, file }) {
+  return Boolean(name && file) && path.resolve(/** @type {string} */ (name)) === path.resolve(/** @type {string} */ (file));
+}
+
+/**
  * node:test holds a file's "test:fail" back until the files before it are done, but emits its
  * "test:complete" right away (since Node.js 24). Not for the file itself, which only says
  * "test failed": what it printed, held back too, tells why.
@@ -86,8 +94,8 @@ function isEarlyFailEvent(event) {
   if (event.type !== "test:complete") {
     return false;
   }
-  const { name, file, details } = /** @type {NodeTestFailEvent["data"] & { details?: { passed?: boolean } }} */ (event.data);
-  return details?.passed === false && !(file && path.resolve(name) === path.resolve(file));
+  const data = /** @type {NodeTestFailEvent["data"] & { details?: { passed?: boolean } }} */ (event.data);
+  return data.details?.passed === false && !isWholeFile(data);
 }
 
 /**
@@ -126,6 +134,44 @@ class FileOutputs {
 
   failed() {
     return [...this.#outputs].filter(([filePath]) => this.#failedPaths.has(filePath)).map(([, output]) => output);
+  }
+}
+
+/** Compares the time each test file's process took with the time its tests took. */
+class FileTimings {
+  /** @type {Map<string, number>} */
+  #processMs = new Map();
+  /** @type {Map<string, number>} */
+  #testsMs = new Map();
+
+  /** @param {NodeTestEvent} event */
+  add(event) {
+    if (isSummaryEvent(event) && event.data.file) {
+      this.#testsMs.set(path.resolve(event.data.file), event.data.duration_ms);
+    }
+    else if (event.type === "test:complete") {
+      const data = /** @type {NodeTestFailEvent["data"]} */ (event.data);
+      if (isWholeFile(data)) {
+        this.#processMs.set(path.resolve(/** @type {string} */ (data.file)), data.details?.duration_ms ?? 0);
+      }
+    }
+  }
+
+  /**
+   * Estimates what running the files in a single process, one after the other, would save:
+   * all but the shortest start. 0 without a process per file.
+   * @param {number} durationMs of the whole run
+   */
+  singleProcessSavingMs(durationMs) {
+    let testsMs = 0;
+    let startMs = Infinity;
+    for (const [file, processMs] of this.#processMs) {
+      const fileTestsMs = this.#testsMs.get(file) ?? 0;
+      testsMs += fileTestsMs;
+      startMs = Math.min(startMs, processMs - fileTestsMs);
+    }
+
+    return Math.max(0, durationMs - testsMs - startMs);
   }
 }
 
@@ -177,10 +223,12 @@ function isAggregateSummary(data) {
 export default async function* nodeTestReporter(source) {
   const failFast = process.env[FAIL_FAST_ENV] === "1";
   const outputs = new FileOutputs();
+  const timings = new FileTimings();
   /** @type {NodeTestSummaryEvent["data"] | undefined} */
   let summary;
 
   for await (const event of source) {
+    timings.add(event);
     if (isOutputEvent(event)) {
       outputs.add(event.data);
     }
@@ -211,6 +259,10 @@ export default async function* nodeTestReporter(source) {
 
   if (summary) {
     yield summaryLine(summary);
+    const savingMs = timings.singleProcessSavingMs(summary.duration_ms);
+    if (savingMs > 0) {
+      yield eventLine({ type: ISOLATION_EVENT, savingMs });
+    }
   }
   yield* outputLines(outputs);
 }

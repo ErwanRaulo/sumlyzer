@@ -438,6 +438,35 @@ describe("sumlyzer run behavior", () => {
     });
   });
 
+  it("--advice lists the workspaces that would gain from a single process, without changing the outcome", async () => {
+    await withTempDir("sumlyzer-advice-", async (dir) => {
+      const writeWorkspace = async (name, script) => {
+        const wsDir = path.join(dir, "workspaces", name);
+        await mkdir(path.join(wsDir, "test"), { recursive: true });
+        await writeFile(path.join(wsDir, "package.json"), JSON.stringify({ name, scripts: { test: script } }));
+        // Slow to load, not to run.
+        await writeFile(path.join(wsDir, "slow.mjs"), "await new Promise((resolve) => setTimeout(resolve, 500));\n");
+        for (let i = 0; i < 3; i++) {
+          await writeFile(path.join(wsDir, "test", `${i}.spec.mjs`), 'import "../slow.mjs";\nimport { test } from "node:test";\ntest("ok", () => {});\n');
+        }
+      };
+      await writeFile(path.join(dir, "package.json"), JSON.stringify({ workspaces: ["workspaces/*"] }));
+      await writeWorkspace("many-starts", "node --test --test-concurrency=1");
+      await writeWorkspace("single-file", "node --test test/0.spec.mjs");
+
+      const { stdout, code } = await runCli(["--advice"], dir);
+      assert.equal(code, 0);
+      const advice = stdout.split("\nAdvice\n")[1];
+      assert.match(advice, /1 workspace\(s\) would likely run faster/);
+      assert.match(advice, /-test-isolation=none/);
+      assert.match(advice, /many-starts: \d+\.\ds → \d+\.\ds/);
+      assert.doesNotMatch(advice, /single-file/);
+
+      const withoutAdvice = await runCli([], dir);
+      assert.doesNotMatch(withoutAdvice.stdout, /Advice/);
+    });
+  });
+
   it("on GitHub Actions, shows the failure rather than raw events for a workspace stopped by --ff", async () => {
     const { stdout } = await runCli(["--ff"], FF_FIXTURE, { GITHUB_ACTIONS: "true", SLOW_TEST_MS: "30000" });
 

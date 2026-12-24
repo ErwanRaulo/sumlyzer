@@ -965,8 +965,8 @@
         <div>
           <div class="kicker">Fail-fast </div>
           <h2>Stop the moment something breaks</h2>
-          <p>Add <span class="flag">--ff</span> and sumlyzer stops scheduling new workspaces the
-          moment one fails. The behavior <a href="https://github.com/npm/rfcs/issues/575" target="_blank" rel="noopener">requested from npm itself</a>, still an open RFC.</p>
+          <p>Add <span class="flag">--ff</span> and sumlyzer stops every workspace the
+          moment a test fails. The behavior <a href="https://github.com/npm/rfcs/issues/575" target="_blank" rel="noopener">requested from npm itself</a>, still an open RFC.</p>
         </div>
         <div class="illus glass reveal">
           <div class="ffdemo">
@@ -1178,12 +1178,13 @@
           </thead>
           <tbody>
             <tr><td class="flag">--script &lt;name&gt;</td><td>test</td><td>npm script to run per workspace</td></tr>
-            <tr><td class="flag">--ff</td><td>off</td><td>fail fast: stop at the first failing workspace</td></tr>
+            <tr><td class="flag">--ff</td><td>off</td><td>fail fast: stop everything at the first failing test</td></tr>
             <tr><td class="flag">--junit &lt;path&gt;</td><td>off</td><td>write an aggregated JUnit XML report to &lt;path&gt;</td></tr>
             <tr><td class="flag">-c, --concurrency &lt;n&gt;</td><td>1</td><td>run up to &lt;n&gt; workspaces at once</td></tr>
             <tr><td class="flag">--changed</td><td>off</td><td>only run changed workspaces and their dependents</td></tr>
             <tr><td class="flag">--ref &lt;ref&gt;</td><td>auto-detect</td><td>git ref to diff against for --changed</td></tr>
             <tr><td class="flag">-w, --watch</td><td>off</td><td>re-run on file change, with dependents</td></tr>
+            <tr><td class="flag">--advice</td><td>off</td><td>after the run, list the workspaces whose test files would run faster in a single process</td></tr>
             <tr><td class="flag">-v, --version</td><td></td><td>print the version</td></tr>
             <tr><td class="flag">-h, --help</td><td></td><td>print usage</td></tr>
           </tbody>
