@@ -193,15 +193,6 @@
   }
   nav.top .links a:hover { color: var(--brand-b); border-color: var(--brand-b); }
   nav.top .links a:focus-visible { outline: 2px solid var(--brand-b); outline-offset: 3px; }
-  .nav-soon-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--brand-b);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .nav-soon-dot { animation: pulse 1.6s ease-in-out infinite; }
-  }
 
   .version {
     font-size: 0.7rem;
@@ -719,26 +710,6 @@
     border: 1px solid var(--rule);
     border-radius: 999px;
   }
-  .pill.roadmap {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    border-style: dashed;
-    color: var(--ink-soft);
-    background: transparent;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-size: 0.68rem;
-  }
-  .pill.roadmap .roadmap-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--brand-b);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .pill.roadmap .roadmap-dot { animation: pulse 1.6s ease-in-out infinite; }
-  }
   .merge .down { font-size: 1.1rem; color: var(--muted); margin: 4px 0; }
   .merge .out {
     font-family: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
@@ -801,7 +772,6 @@
     0%, 100% { color: var(--muted); }
     35% { color: var(--brand-b); }
   }
-  .illus.roadmap-illus { border: 1px dashed var(--glass-border); }
 
   /* ---------- flags table ---------- */
 
@@ -881,7 +851,7 @@
       <a href="#changed">--changed</a>
       <a href="#ci">CI</a>
       <a href="#watch">watch mode</a>
-      <a href="#mcp"><span class="nav-soon-dot" aria-hidden="true"></span> MCP server</a>
+      <a href="#ai-agents">AI agents</a>
       <a href="https://www.npmjs.com/package/sumlyzer" target="_blank" rel="noopener">npm</a>
     </div>
   </div>
@@ -1140,27 +1110,29 @@
     </div>
   </section>
 
-  <section class="feature roadmap-feature reverse" id="mcp">
+  <section class="feature reverse" id="ai-agents">
     <div class="wrap">
       <div class="grid2">
         <div>
-          <span class="pill roadmap"><span class="roadmap-dot" aria-hidden="true"></span> On the roadmap</span>
-          <h2 style="margin-top:12px;">MCP server</h2>
-          <p>Sumlyzer will ship as an MCP server, so an LLM agent can call it as a tool,
-          running fail-fast mode on any npm workspaces project directly from the chat.</p>
+          <div class="kicker">AI agents</div>
+          <h2>Short output, for agents too</h2>
+          <p>An agent with a terminal only needs the CLI. In your
+          <code class="mono">AGENTS.md</code> or <code class="mono">CLAUDE.md</code>, tell it to run
+          <span class="flag" style="white-space: nowrap;">npx sumlyzer --ff --changed</span> while working, then
+          <span class="flag">npx sumlyzer</span> before finishing.</p>
         </div>
-        <div class="illus glass reveal roadmap-illus">
+        <div class="illus glass reveal">
           <div class="term-frame">
             <div class="term-bar">
               <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-              <span class="title">agent &rarr; sumlyzer (MCP)</span>
+              <span class="title">agent &rarr; terminal</span>
             </div>
             <div class="term-body">
-              <span class="stagger run" style="--i:0">tools/call sumlyzer_run_tests</span><br />
+              <span class="stagger run" style="--i:0">npx sumlyzer --ff --changed</span><br />
               <span class="stagger ok" style="--i:1">&check; contact</span><br />
               <span class="stagger bad" style="--i:2">&cross; tree-walker failed (exit code 1)</span><br />
               <span class="stagger" style="--i:3">&nbsp;</span>
-              <span class="stagger run" style="--i:4">stopped scheduling, result returned to agent<span class="cursor"></span></span>
+              <span class="stagger run" style="--i:4">1 workspace(s) skipped (--ff)<span class="cursor"></span></span>
             </div>
           </div>
         </div>
