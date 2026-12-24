@@ -76,12 +76,8 @@ one process instead:
 With Node.js 22, the flag is `--experimental-test-isolation=none`. On 8 workspaces
 of 4 small files, `sumlyzer -c 4` went from 0.58s to 0.20s.
 
-It isn't always safe, nor always faster:
-
-- Files share globals, `process.env` and imported modules: one can break another.
-- A test calling `process.exit(0)` ends the whole run, and the workspace passes
-  without running the rest. Its counts show as `-` in the summary.
-- Files run one after the other: with CPU-heavy tests, `sumlyzer` went from 12s to 22s.
+Files then share their state (globals, `process.env`, modules) and run one after
+the other, so it suits light, independent tests best.
 
 ## Reference
 
