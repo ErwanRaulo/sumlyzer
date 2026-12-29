@@ -57,7 +57,7 @@
   "homepage": "https://github.com/ErwanRaulo/sumlyzer#readme",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@nodesecure/js-x-ray": "^16.2.0",
+    "@nodesecure/js-x-ray": "^17.0.0",
     "@types/node": "^26.6.10",
     "eslint": "^10.16.0",
     "fast-xml-parser": "^5.12.1",
